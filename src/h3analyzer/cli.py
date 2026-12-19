@@ -51,5 +51,20 @@ def validate(root: Path, labels: Path = Path("labels/outcomes.csv")) -> None:
     typer.echo(pd.DataFrame(summary).to_string(index=False))
 
 
+@app.command()
+def serve(host: str = "127.0.0.1", port: int = 8000, open_browser: bool = True) -> None:
+    """Start the web UI. Local-folder analysis is enabled only on loopback hosts."""
+    import os
+    import webbrowser
+
+    import uvicorn
+
+    if host in ("127.0.0.1", "localhost", "::1"):
+        os.environ["H3_ALLOW_LOCAL_PATH"] = "1"
+    if open_browser:
+        webbrowser.open(f"http://{host}:{port}")
+    uvicorn.run("h3analyzer.web.app:app", host=host, port=port)
+
+
 if __name__ == "__main__":
     app()

@@ -1,0 +1,209 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>h3analyzer — анализ сейвов HotA</title>
+<script src="https://cdn.plot.ly/plotly-2.35.2.min.js" charset="utf-8"></script>
+<style>
+  :root { --bg:#f6f7f9; --card:#fff; --ink:#1c2330; --mute:#667085; --line:#e4e7ec; --accent:#2f5bea; --warn:#b54708; --warnbg:#fffaeb; --err:#b42318; --errbg:#fef3f2; }
+  * { box-sizing: border-box; }
+  body { margin:0; font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; background:var(--bg); color:var(--ink); }
+  header { padding:20px 28px; background:var(--card); border-bottom:1px solid var(--line); }
+  header h1 { margin:0; font-size:20px; }
+  header p { margin:2px 0 0; color:var(--mute); font-size:13px; }
+  main { max-width:1180px; margin:0 auto; padding:24px 20px 60px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:18px 20px; margin-bottom:18px; }
+  .drop { border:2px dashed #b8c0cc; border-radius:12px; padding:34px 20px; text-align:center; transition:.15s; background:#fcfcfd; }
+  .drop.over { border-color:var(--accent); background:#f0f4ff; }
+  .drop p { margin:0 0 12px; color:var(--mute); }
+  button { font:inherit; border:1px solid var(--line); background:#fff; border-radius:8px; padding:7px 14px; cursor:pointer; }
+  button:hover { border-color:var(--accent); }
+  button.primary { background:var(--accent); color:#fff; border-color:var(--accent); }
+  button:disabled { opacity:.5; cursor:default; }
+  .row { display:flex; gap:10px; flex-wrap:wrap; justify-content:center; align-items:center; }
+  input[type=text] { font:inherit; padding:7px 10px; border:1px solid var(--line); border-radius:8px; min-width:320px; }
+  .hint { color:var(--mute); font-size:13px; margin-top:10px; }
+  .msg { border-radius:10px; padding:10px 14px; margin-top:12px; font-size:14px; }
+  .err { background:var(--errbg); color:var(--err); }
+  .warn { background:var(--warnbg); color:var(--warn); }
+  .warn ul { margin:4px 0 0 18px; padding:0; }
+  .stats { display:flex; gap:14px; flex-wrap:wrap; }
+  .stat { flex:1 1 150px; background:var(--bg); border-radius:10px; padding:10px 14px; }
+  .stat b { display:block; font-size:20px; }
+  .stat span { color:var(--mute); font-size:12px; text-transform:uppercase; letter-spacing:.04em; }
+  .weights { display:grid; grid-template-columns:repeat(auto-fit,minmax(190px,1fr)); gap:10px 24px; margin-top:8px; }
+  .weights label { display:block; font-size:13px; color:var(--mute); }
+  .weights input { width:100%; }
+  .weights output { float:right; color:var(--ink); font-variant-numeric:tabular-nums; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(520px,1fr)); gap:18px; }
+  h2 { font-size:16px; margin:0 0 6px; }
+  .note { font-size:13px; color:var(--mute); }
+  .hidden { display:none; }
+  .spin { display:inline-block; width:14px; height:14px; border:2px solid #cbd5e1; border-top-color:var(--accent); border-radius:50%; animation:s .8s linear infinite; vertical-align:-2px; margin-right:6px; }
+  @keyframes s { to { transform:rotate(360deg); } }
+</style>
+</head>
+<body>
+<header>
+  <h1>h3analyzer</h1>
+  <p>Анализ автосохранений Heroes III HotA: экономика, армия, города и индекс преимущества по дням</p>
+</header>
+<main>
+  <section class="card">
+    <div id="drop" class="drop">
+      <p>Перетащите сюда <b>папку с сейвами</b>, файлы <b>.GM1…</b> или <b>.zip</b></p>
+      <div class="row">
+        <button id="pickFiles">Выбрать файлы</button>
+        <button id="pickFolder">Выбрать папку</button>
+      </div>
+      <input id="fileInput" type="file" multiple accept=".GM1,.GM2,.GM3,.GM4,.GM5,.GM6,.GM7,.GM8,.CGM,.zip,.gm1,.gm2,.gm3,.gm4,.gm5,.gm6,.gm7,.gm8,.cgm" class="hidden">
+      <input id="folderInput" type="file" webkitdirectory class="hidden">
+      <div class="hint">Нужна папка партии, где автосейвы названы <code>111.GM1, 112.GM1 …</code> (месяц-неделя-день). Файлы разбираются в памяти и нигде не сохраняются.</div>
+    </div>
+    <div id="localBox" class="row hidden" style="margin-top:14px">
+      <input id="localPath" type="text" placeholder="…или путь к папке на этом компьютере">
+      <button id="localGo" class="primary">Анализировать</button>
+    </div>
+    <div id="status"></div>
+  </section>
+
+  <div id="results" class="hidden">
+    <section class="card"><div class="stats" id="stats"></div><div id="warnings"></div></section>
+
+    <section class="card">
+      <h2>Индекс преимущества v1 — вероятность победы</h2>
+      <div class="note">Ручная оценка позиции, <b>не обученная модель</b>: на проверочных партиях она не предсказывала победителя. Используйте как описание, а не как прогноз. Веса можно менять — график пересчитывается сразу.</div>
+      <div class="weights" id="weights"></div>
+      <div id="chartP" style="height:360px"></div>
+    </section>
+
+    <section class="grid" id="charts"></section>
+  </div>
+</main>
+
+<script>
+const COLORS = {Red:"#d62728",Blue:"#1f77b4",Tan:"#c8a46a",Green:"#2ca02c",Orange:"#ff7f0e",Purple:"#9467bd",Teal:"#17becf",Pink:"#e377c2"};
+const COMP = [["income","Доход"],["treasury","Казна"],["army","Армия"],["towns","Города"],["heroes","Герои"]];
+const METRICS = [
+  ["gold","Золото"],["income_gold","Доход золота в день"],["mines","Шахты"],
+  ["army_power","Сила армии (AI value, приблизительно)"],["towns","Города"],["hero_levels","Сумма уровней героев"],
+];
+const $ = id => document.getElementById(id);
+let DATA = null, W = {};
+
+const drop = $("drop");
+["dragenter","dragover"].forEach(e => drop.addEventListener(e, ev => { ev.preventDefault(); drop.classList.add("over"); }));
+["dragleave","drop"].forEach(e => drop.addEventListener(e, ev => { ev.preventDefault(); drop.classList.remove("over"); }));
+drop.addEventListener("drop", async ev => {
+  const items = [...ev.dataTransfer.items].map(i => i.webkitGetAsEntry && i.webkitGetAsEntry()).filter(Boolean);
+  const files = items.length ? (await Promise.all(items.map(walk))).flat() : [...ev.dataTransfer.files];
+  upload(files);
+});
+$("pickFiles").onclick = () => $("fileInput").click();
+$("pickFolder").onclick = () => $("folderInput").click();
+$("fileInput").onchange = e => upload([...e.target.files]);
+$("folderInput").onchange = e => upload([...e.target.files]);
+
+function walk(entry) {
+  return new Promise(resolve => {
+    if (entry.isFile) return entry.file(f => resolve([f]), () => resolve([]));
+    const out = [], reader = entry.createReader();
+    const read = () => reader.readEntries(async es => {
+      if (!es.length) return resolve(out.flat());
+      out.push(...await Promise.all(es.map(walk)));
+      read();
+    }, () => resolve(out.flat()));
+    read();
+  });
+}
+
+fetch("/api/config").then(r => r.json()).then(c => {
+  if (c.allow_local_path) $("localBox").classList.remove("hidden");
+});
+$("localGo").onclick = () => run(fetch("/api/analyze-path", {
+  method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({path:$("localPath").value.trim()})}));
+$("localPath").addEventListener("keydown", e => { if (e.key === "Enter") $("localGo").click(); });
+
+function upload(files) {
+  const saves = files.filter(f => /\.(gm\d|cgm|zip)$/i.test(f.name));
+  if (!saves.length) return showError("Среди выбранных файлов нет сейвов (.GM1…) или .zip");
+  const fd = new FormData();
+  saves.forEach(f => fd.append("files", f, f.name));
+  run(fetch("/api/analyze", {method:"POST", body:fd}), saves.length);
+}
+
+async function run(promise, n) {
+  $("status").innerHTML = `<div class="msg"><span class="spin"></span>Разбираю${n ? " " + n + " файл(ов)" : ""}…</div>`;
+  $("results").classList.add("hidden");
+  try {
+    const r = await promise;
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(j.detail || ("Ошибка сервера " + r.status));
+    $("status").innerHTML = "";
+    DATA = j; render();
+  } catch (e) { showError(e.message); }
+}
+function showError(m) { $("status").innerHTML = `<div class="msg err">${esc(m)}</div>`; }
+const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+
+function render() {
+  const rows = DATA.rows, days = [...new Set(rows.map(r => r.day))];
+  $("results").classList.remove("hidden");
+  $("stats").innerHTML = [
+    [DATA.meta.map || "—", "Карта / шаблон"], [DATA.meta.version, "Версия сейва"],
+    [DATA.meta.files, "Файлов разобрано"], [days.length, "Дней в таймлайне"], [DATA.players.join(" · "), "Игроки"],
+  ].map(([v, l]) => `<div class="stat"><b>${esc(v)}</b><span>${l}</span></div>`).join("");
+  const w = DATA.warnings.concat(DATA.meta.skipped ? [`Пропущено файлов: ${DATA.meta.skipped}`] : []);
+  $("warnings").innerHTML = w.length ? `<div class="msg warn">Замечания:<ul>${w.map(x => `<li>${esc(x)}</li>`).join("")}</ul></div>` : "";
+
+  W = {...DATA.weights};
+  $("weights").innerHTML = COMP.map(([k, n]) => slider(k, n, 0, 1, 0.05)).join("")
+    + slider("sharpness", "Резкость", 1, 15, 0.5);
+  document.querySelectorAll("#weights input").forEach(i => i.oninput = () => { W[i.dataset.k] = +i.value; i.nextElementSibling.value = i.value; drawP(); });
+
+  $("charts").innerHTML = METRICS.map(([k, t]) => `<div class="card"><h2>${t}</h2><div id="c_${k}" style="height:300px"></div></div>`).join("");
+  drawP();
+  METRICS.forEach(([k]) => drawLine("c_" + k, k));
+}
+function slider(k, name, min, max, step) {
+  return `<label>${name}<output>${W[k]}</output><input type="range" data-k="${k}" min="${min}" max="${max}" step="${step}" value="${W[k]}"></label>`;
+}
+
+function byColor() {
+  const m = {};
+  DATA.rows.forEach(r => (m[r.color] ||= []).push(r));
+  return m;
+}
+function pwin() {
+  // softmax over players per day, from the server-computed component shares
+  const perDay = {};
+  DATA.rows.forEach(r => (perDay[r.day] ||= []).push(r));
+  const out = new Map();
+  for (const rs of Object.values(perDay)) {
+    const sc = rs.map(r => COMP.reduce((s, [k]) => s + W[k] * r["share_" + k], 0));
+    const ex = sc.map(s => Math.exp(W.sharpness * s)), sum = ex.reduce((a, b) => a + b, 0);
+    rs.forEach((r, i) => out.set(r, ex[i] / sum));
+  }
+  return out;
+}
+function drawP() {
+  const p = pwin(), groups = byColor();
+  const traces = Object.entries(groups).map(([c, rs]) => ({
+    x: rs.map(r => r.day), y: rs.map(r => p.get(r)), name: c, mode: "lines",
+    line: {color: COLORS[c], width: 2.5}, text: rs.map(r => r.label), hovertemplate: "%{text}: %{y:.0%}<extra>" + c + "</extra>",
+  }));
+  Plotly.react("chartP", traces, {margin:{t:10,r:10,b:40,l:45}, yaxis:{range:[0,1], tickformat:".0%", title:"P(победа)"},
+    xaxis:{title:"День"}, hovermode:"x unified", shapes:[{type:"line",xref:"paper",x0:0,x1:1,y0:.5,y1:.5,line:{color:"#98a2b3",dash:"dot"}}]}, {displaylogo:false, responsive:true});
+}
+function drawLine(id, key) {
+  const traces = Object.entries(byColor()).map(([c, rs]) => ({
+    x: rs.map(r => r.day), y: rs.map(r => r[key]), name: c, mode: "lines", line: {color: COLORS[c]},
+    text: rs.map(r => r.label), hovertemplate: "%{text}: %{y:,.0f}<extra>" + c + "</extra>",
+  }));
+  Plotly.newPlot(id, traces, {margin:{t:10,r:10,b:40,l:55}, xaxis:{title:"День"}, hovermode:"x unified", showlegend:true,
+    legend:{orientation:"h",y:1.12}}, {displaylogo:false, responsive:true});
+}
+</script>
+</body>
+</html>

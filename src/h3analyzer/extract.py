@@ -15,10 +15,11 @@ _NAME = re.compile(r"^(\d)(\d)(\d)\.GM(\d)$", re.IGNORECASE)
 
 @dataclass(frozen=True)
 class SaveRef:
-    path: Path
+    name: str
     month: int
     week: int
     day: int
+    path: Path | None = None
 
     @property
     def day_index(self) -> int:
@@ -30,12 +31,16 @@ class SaveRef:
         return f"M{self.month} W{self.week} D{self.day}"
 
 
+def parse_name(name: str, path: Path | None = None) -> SaveRef | None:
+    """``211.GM1`` -> month 2, week 1, day 1. None if the name is not an autosave name."""
+    m = _NAME.match(Path(name).name)
+    if not m or not (1 <= int(m[2]) <= 4 and 1 <= int(m[3]) <= 7 and int(m[1]) >= 1):
+        return None
+    return SaveRef(Path(name).name, int(m[1]), int(m[2]), int(m[3]), path)
+
+
 def discover(folder: str | Path) -> list[SaveRef]:
-    refs = []
-    for p in Path(folder).iterdir():
-        m = _NAME.match(p.name)
-        if m:
-            refs.append(SaveRef(p, int(m[1]), int(m[2]), int(m[3])))
+    refs = [r for p in Path(folder).iterdir() if (r := parse_name(p.name, p))]
     return sorted(refs, key=lambda r: r.day_index)
 
 
@@ -49,9 +54,13 @@ class Tables:
 
 
 def extract(folder: str | Path) -> Tables:
+    return build((ref, s.load(ref.path)) for ref in discover(folder))
+
+
+def build(items) -> Tables:
+    """Build tables from ``(SaveRef, SaveData)`` pairs (files on disk or uploads)."""
     prow, hrow, trow, srow, mrow = [], [], [], [], []
-    for ref in discover(folder):
-        data = s.load(ref.path)
+    for ref, data in items:
         base = {"day": ref.day_index, "label": ref.label}
         active = {h.owner for h in data.heroes} | {t.owner for t in data.towns if t.owner < 8}
         income = inc.daily_income(data)
@@ -93,4 +102,12 @@ def extract(folder: str | Path) -> Tables:
             for st in t.garrison:
                 srow.append({**base, "player": t.owner, "where": "town:" + t.name,
                              "creature_id": st.creature_id, "count": st.count})
-    return Tables(*(pd.DataFrame(r) for r in (prow, hrow, trow, srow, mrow)))
+    cols = (
+        ["day", "label", "player", "color", "heroes", "towns", "gold", "mines"],
+        ["day", "label", "player", "level", "artifacts"],
+        ["day", "label", "player", "buildings"],
+        ["day", "label", "player", "creature_id", "count"],
+        ["day", "label", "player", "kind"],
+    )
+    # explicit columns keep empty tables (e.g. no heroes found) usable downstream
+    return Tables(*(pd.DataFrame(r, columns=None if r else c) for r, c in zip((prow, hrow, trow, srow, mrow), cols)))

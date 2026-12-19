@@ -37,7 +37,7 @@ def _raw(df: pd.DataFrame) -> pd.DataFrame:
     out["army"] = df["army_power"]
     out["towns"] = df["towns"] * 1.0 + df["buildings"] * 0.1  # town count dominates, buildings refine
     out["heroes"] = df["hero_levels"] + 0.25 * df["artifacts"]
-    return out
+    return out.astype(float)
 
 
 def score(timeline: pd.DataFrame, w: Weights = Weights()) -> pd.DataFrame:

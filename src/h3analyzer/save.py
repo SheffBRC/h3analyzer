@@ -8,12 +8,14 @@ from __future__ import annotations
 
 import struct
 import zlib
+
+import numpy as np
 from dataclasses import dataclass, field
 from pathlib import Path
 
 PLAYER_COLORS = ("Red", "Blue", "Tan", "Green", "Orange", "Purple", "Teal", "Pink")
 PLAYER_SIZE = 149
-HERO_STRIDES = (1160, 1122, 1121)  # 44/10, 44/11-doc, older
+
 RESOURCE_NAMES = ("wood", "mercury", "ore", "sulfur", "crystal", "gems", "gold")
 NO_OWNER = 0xFF
 EMPTY_CREATURE = -1
@@ -23,11 +25,21 @@ class SaveFormatError(ValueError):
     pass
 
 
+MAX_UNPACKED = 128 * 1024 * 1024  # real saves are ~1.5-6 MB; guards against zip bombs
+
+
 def unpack(raw: bytes) -> bytes:
     """Inflate a .GM* file. It is gzip with a wrong CRC, so use raw deflate."""
     if raw[:2] != b"\x1f\x8b":
         raise SaveFormatError("not a gzip container")
-    return zlib.decompressobj(-15).decompress(raw[10:])
+    try:
+        dec = zlib.decompressobj(-15)
+        out = dec.decompress(raw[10:], MAX_UNPACKED)
+    except zlib.error as e:
+        raise SaveFormatError(f"corrupt deflate stream: {e}") from e
+    if dec.unconsumed_tail:
+        raise SaveFormatError("save is too large when unpacked")
+    return out
 
 
 @dataclass(frozen=True)
@@ -124,20 +136,58 @@ def find_players(d: bytes) -> int:
     raise SaveFormatError("player block not found")
 
 
-def find_heroes(d: bytes, start: int) -> tuple[int, int]:
-    """Return (array offset, stride). Hero records are indexed by hero type."""
-    for stride in HERO_STRIDES:
-        k = d.find(b"\x00", start)
-        while k >= 0:
-            # candidate record start is k-10 (type byte at +10 == 0)
-            r = k - 10
-            if r >= start and all(
-                r + stride * i + 10 < len(d) and d[r + stride * i + 10] == i
-                for i in range(1, 12)
-            ):
-                return r, stride
-            k = d.find(b"\x00", k + 1)
-    raise SaveFormatError("hero array not found")
+def find_heroes(d: bytes, start: int) -> tuple[int, int, int]:
+    """Try strict name matching first, then allow empty names."""
+    try:
+        return _find_heroes(d, start, allow_empty_name=False)
+    except SaveFormatError:
+        return _find_heroes(d, start, allow_empty_name=True)
+
+
+def _find_heroes(d: bytes, start: int, allow_empty_name: bool) -> tuple[int, int, int]:
+    """Locate the hero array: ``(offset, stride, count)``.
+
+    Records are equally spaced. Their order is NOT always by hero type (hot-seat saves are
+    permuted) and some slots are empty (all 0xFF), so the array is found by the plausibility
+    of owner/name/class/level fields rather than by an index sequence.
+    """
+    a = np.frombuffer(d, dtype=np.uint8)
+    n = len(a) - 200
+    own = (a[:n] < 8) | (a[:n] == NO_OWNER)
+    first = a[169 : n + 169]
+    # the name may be empty (default hero names are not stored in some saves)
+    name_ok = ((first >= 0x41) | ((first == 0) if allow_empty_name else False)) & (a[181 : n + 181] == 0) & (a[179 : n + 179] != 0xFF)
+    stats_ok = (a[11 : n + 11] < 30) & (a[49 : n + 49] >= 1) & (a[49 : n + 49] <= 80) & (a[10 : n + 10] != 0xFF)
+    real = own & name_ok & stats_ok
+    empty = (a[:n] == 0xFF) & (a[10 : n + 10] == 0xFF) & (a[49 : n + 49] == 0xFF)
+    cond = real | empty
+    best = (0, 0, 0, 0)  # real records, offset, stride, run length
+    strides = [1160, 1122, 1121] + [s for s in range(1100, 1260) if s not in (1160, 1122, 1121)]
+    for stride in strides:
+        ok = real[start : n - 30 * stride].copy()
+        cnt = ok.astype(np.int8)
+        for i in range(1, 30):
+            ok &= cond[start + i * stride : n - (30 - i) * stride]
+            cnt += real[start + i * stride : n - (30 - i) * stride]
+        ok &= cnt >= 20  # padding (0xFF runs) also looks "empty": demand mostly real records
+        idx = np.flatnonzero(ok)
+        if not len(idx):
+            continue
+        k = int(idx[0]) + start
+        while k - stride >= start and cond[k - stride]:
+            k -= stride
+        run = 0
+        while k + run * stride < n and cond[k + run * stride]:
+            run += 1
+        n_real = int(real[k : k + run * stride : stride].sum())
+        if n_real > best[0]:
+            best = (n_real, k, stride, run)
+        if n_real >= 100:
+            break
+    n_real, k, stride, run = best
+    if n_real < 50:
+        raise SaveFormatError("hero array not found")
+    return k, stride, run
 
 
 def _stacks(d: bytes, ids_off: int, cnt_off: int) -> list[Stack]:
@@ -254,8 +304,11 @@ def find_mines(d: bytes, players_off: int) -> list[MineRec]:
 
 def parse(raw: bytes) -> SaveData:
     d = unpack(raw)
-    if d[:5] != b"H3SVG":
-        raise SaveFormatError(f"unexpected magic {d[:5]!r}")
+    # Multiplayer/hot-seat saves (.GM2 ...) carry a short 0xCC-filled prefix before the payload.
+    start = d.find(b"H3SVG", 0, 256)
+    if start < 0:
+        raise SaveFormatError(f"not a Heroes III savegame (starts with {d[:5].hex()})")
+    d = d[start:]
     major, minor = struct.unpack_from("<II", d, 8)
     names = [m for m in _ascii_runs(d[:400]) if len(m) > 3]
     p = find_players(d)
@@ -272,18 +325,28 @@ def parse(raw: bytes) -> SaveData:
                 resources=dict(zip(RESOURCE_NAMES, res)),
             )
         )
-    h0, stride = find_heroes(d, p)
+    warnings: list[str] = []
     heroes = []
-    for t in range(256):
-        b = h0 + stride * t
-        if b + stride > len(d) or d[b + 10] != t:
-            break
-        h = parse_hero(d, b)
-        if h is not None and h.owner != NO_OWNER:
-            heroes.append(h)
-    towns = [t for t in find_towns(d, p + PLAYER_SIZE * 8, h0)]
+    try:
+        h0, stride, count = find_heroes(d, p)
+        for t in range(count):
+            h = parse_hero(d, h0 + stride * t)
+            if h is not None and h.owner != NO_OWNER:
+                heroes.append(h)
+        # cross-check with each player's own hero counter: a wrong table would not agree
+        for pl in players:
+            if abs(sum(h.owner == pl.color for h in heroes) - pl.hero_count) > 1:
+                raise SaveFormatError("hero array disagrees with player hero counters")
+        if not heroes and any(pl.hero_count for pl in players):
+            raise SaveFormatError("no owned heroes found although players have heroes")
+        towns_end = max(h0, min(len(d), p + 120_000))
+    except SaveFormatError:
+        # economy, towns and mines are still readable; heroes/army are not
+        warnings.append("массив героев не найден: армия и уровни героев недоступны")
+        towns_end = min(len(d), p + 120_000)
+    towns = find_towns(d, p + PLAYER_SIZE * 8, towns_end)
     mines = find_mines(d, p)
-    return SaveData(major, minor, names[3] if len(names) > 3 else "", players, heroes, towns, mines)
+    return SaveData(major, minor, names[3] if len(names) > 3 else "", players, heroes, towns, mines, warnings)
 
 
 def _ascii_runs(b: bytes) -> list[str]:

@@ -20,7 +20,10 @@ def timeline(t: Tables) -> pd.DataFrame:
     heroes = t.heroes.groupby(["day", "player"], as_index=False).agg(hero_levels=("level", "sum"), artifacts=("artifacts", "sum"))
     towns = t.towns.groupby(["day", "player"], as_index=False).agg(buildings=("buildings", "sum"))
     df = t.players.merge(army, how="left", on=["day", "player"]).merge(heroes, how="left", on=["day", "player"]).merge(towns, how="left", on=["day", "player"])
-    return df.fillna({"army_power": 0, "creatures": 0, "hero_levels": 0, "artifacts": 0, "buildings": 0})
+    df = df.fillna({"army_power": 0, "creatures": 0, "hero_levels": 0, "artifacts": 0, "buildings": 0})
+    num = ["army_power", "creatures", "hero_levels", "artifacts", "buildings"]
+    df[num] = df[num].astype(float)  # empty source tables would otherwise leave object dtype
+    return df
 
 
 def html(df: pd.DataFrame, title: str) -> str:
