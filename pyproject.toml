@@ -26,9 +26,6 @@ h3analyzer = "h3analyzer.cli:app"
 [tool.hatch.build.targets.wheel]
 packages = ["src/h3analyzer"]
 
-[tool.hatch.build.targets.wheel.force-include]
-"src/h3analyzer/web/static" = "h3analyzer/web/static"
-
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["src"]
