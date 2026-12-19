@@ -13,4 +13,5 @@ RUN pip install --no-cache-dir .
 
 # H3_ALLOW_LOCAL_PATH is intentionally NOT set: server-side path analysis stays off.
 EXPOSE 7860
-CMD ["uvicorn", "h3analyzer.web.app:app", "--host", "0.0.0.0", "--port", "7860"]
+# Render/other hosts inject $PORT; HF Spaces uses the 7860 default.
+CMD ["sh", "-c", "uvicorn h3analyzer.web.app:app --host 0.0.0.0 --port ${PORT:-7860}"]
