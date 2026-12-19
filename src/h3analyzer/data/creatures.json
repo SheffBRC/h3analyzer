@@ -1,0 +1,758 @@
+{
+ "0": {
+  "name": "Pikeman",
+  "ai_value": 80
+ },
+ "1": {
+  "name": "Halberdier",
+  "ai_value": 115
+ },
+ "2": {
+  "name": "Archer",
+  "ai_value": 126
+ },
+ "3": {
+  "name": "Marksman",
+  "ai_value": 184
+ },
+ "4": {
+  "name": "Griffin",
+  "ai_value": 351
+ },
+ "5": {
+  "name": "Royal Griffin",
+  "ai_value": 448
+ },
+ "6": {
+  "name": "Swordsman",
+  "ai_value": 445
+ },
+ "7": {
+  "name": "Crusader",
+  "ai_value": 588
+ },
+ "8": {
+  "name": "Monk",
+  "ai_value": 485
+ },
+ "9": {
+  "name": "Zealot",
+  "ai_value": 750
+ },
+ "10": {
+  "name": "Cavalier",
+  "ai_value": 1946
+ },
+ "11": {
+  "name": "Champion",
+  "ai_value": 2107
+ },
+ "12": {
+  "name": "Angel",
+  "ai_value": 5019
+ },
+ "13": {
+  "name": "Archangel",
+  "ai_value": 8776
+ },
+ "14": {
+  "name": "Centaur",
+  "ai_value": 100
+ },
+ "15": {
+  "name": "Centaur Captain",
+  "ai_value": 138
+ },
+ "16": {
+  "name": "Dwarf",
+  "ai_value": 138
+ },
+ "17": {
+  "name": "Battle Dwarf",
+  "ai_value": 209
+ },
+ "18": {
+  "name": "Wood Elf",
+  "ai_value": 234
+ },
+ "19": {
+  "name": "Grand Elf",
+  "ai_value": 331
+ },
+ "20": {
+  "name": "Pegasus",
+  "ai_value": 518
+ },
+ "21": {
+  "name": "Silver Pegasus",
+  "ai_value": 532
+ },
+ "22": {
+  "name": "Dendroid Guard",
+  "ai_value": 517
+ },
+ "23": {
+  "name": "Dendroid Soldier",
+  "ai_value": 803
+ },
+ "24": {
+  "name": "Unicorn",
+  "ai_value": 1806
+ },
+ "25": {
+  "name": "War Unicorn",
+  "ai_value": 2030
+ },
+ "26": {
+  "name": "Green Dragon",
+  "ai_value": 4872
+ },
+ "27": {
+  "name": "Gold Dragon",
+  "ai_value": 8613
+ },
+ "28": {
+  "name": "Gremlin",
+  "ai_value": 44
+ },
+ "29": {
+  "name": "Master Gremlin",
+  "ai_value": 66
+ },
+ "30": {
+  "name": "Stone Gargoyle",
+  "ai_value": 165
+ },
+ "31": {
+  "name": "Obsidian Gargoyle",
+  "ai_value": 201
+ },
+ "32": {
+  "name": "Stone Golem",
+  "ai_value": 250
+ },
+ "33": {
+  "name": "Iron Golem",
+  "ai_value": 412
+ },
+ "34": {
+  "name": "Mage",
+  "ai_value": 570
+ },
+ "35": {
+  "name": "Arch Mage",
+  "ai_value": 874
+ },
+ "36": {
+  "name": "Genie",
+  "ai_value": 884
+ },
+ "37": {
+  "name": "Master Genie",
+  "ai_value": 942
+ },
+ "38": {
+  "name": "Naga",
+  "ai_value": 2016
+ },
+ "39": {
+  "name": "Naga Queen",
+  "ai_value": 2840
+ },
+ "40": {
+  "name": "Giant",
+  "ai_value": 3718
+ },
+ "41": {
+  "name": "Titan",
+  "ai_value": 7500
+ },
+ "42": {
+  "name": "Imp",
+  "ai_value": 50
+ },
+ "43": {
+  "name": "Familiar",
+  "ai_value": 60
+ },
+ "44": {
+  "name": "Gog",
+  "ai_value": 159
+ },
+ "45": {
+  "name": "Magog",
+  "ai_value": 240
+ },
+ "46": {
+  "name": "Hell Hound",
+  "ai_value": 357
+ },
+ "47": {
+  "name": "Cerberus",
+  "ai_value": 392
+ },
+ "48": {
+  "name": "Demon",
+  "ai_value": 445
+ },
+ "49": {
+  "name": "Horned Demon",
+  "ai_value": 480
+ },
+ "50": {
+  "name": "Pit Fiend",
+  "ai_value": 765
+ },
+ "51": {
+  "name": "Pit Lord",
+  "ai_value": 1224
+ },
+ "52": {
+  "name": "Efreeti",
+  "ai_value": 1670
+ },
+ "53": {
+  "name": "Efreet Sultan",
+  "ai_value": 2387
+ },
+ "54": {
+  "name": "Devil",
+  "ai_value": 5101
+ },
+ "55": {
+  "name": "Arch Devil",
+  "ai_value": 7115
+ },
+ "56": {
+  "name": "Skeleton",
+  "ai_value": 60
+ },
+ "57": {
+  "name": "Skeleton Warrior",
+  "ai_value": 85
+ },
+ "58": {
+  "name": "Walking Dead",
+  "ai_value": 98
+ },
+ "59": {
+  "name": "Zombie",
+  "ai_value": 128
+ },
+ "60": {
+  "name": "Wight",
+  "ai_value": 252
+ },
+ "61": {
+  "name": "Wraith",
+  "ai_value": 315
+ },
+ "62": {
+  "name": "Vampire",
+  "ai_value": 555
+ },
+ "63": {
+  "name": "Vampire Lord",
+  "ai_value": 783
+ },
+ "64": {
+  "name": "Lich",
+  "ai_value": 848
+ },
+ "65": {
+  "name": "Power Lich",
+  "ai_value": 1079
+ },
+ "66": {
+  "name": "Black Knight",
+  "ai_value": 2087
+ },
+ "67": {
+  "name": "Dread Knight",
+  "ai_value": 2382
+ },
+ "68": {
+  "name": "Bone Dragon",
+  "ai_value": 3388
+ },
+ "69": {
+  "name": "Ghost Dragon",
+  "ai_value": 4696
+ },
+ "70": {
+  "name": "Troglodyte",
+  "ai_value": 59
+ },
+ "71": {
+  "name": "Infernal Troglodyte",
+  "ai_value": 84
+ },
+ "72": {
+  "name": "Harpy",
+  "ai_value": 154
+ },
+ "73": {
+  "name": "Harpy Hag",
+  "ai_value": 238
+ },
+ "74": {
+  "name": "Beholder",
+  "ai_value": 336
+ },
+ "75": {
+  "name": "Evil Eye",
+  "ai_value": 367
+ },
+ "76": {
+  "name": "Medusa",
+  "ai_value": 517
+ },
+ "77": {
+  "name": "Medusa Queen",
+  "ai_value": 577
+ },
+ "78": {
+  "name": "Minotaur",
+  "ai_value": 835
+ },
+ "79": {
+  "name": "Minotaur King",
+  "ai_value": 1068
+ },
+ "80": {
+  "name": "Manticore",
+  "ai_value": 1547
+ },
+ "81": {
+  "name": "Scorpicore",
+  "ai_value": 1589
+ },
+ "82": {
+  "name": "Red Dragon",
+  "ai_value": 5005
+ },
+ "83": {
+  "name": "Black Dragon",
+  "ai_value": 8721
+ },
+ "84": {
+  "name": "Goblin",
+  "ai_value": 60
+ },
+ "85": {
+  "name": "Hobgoblin",
+  "ai_value": 78
+ },
+ "86": {
+  "name": "Wolf Rider",
+  "ai_value": 100
+ },
+ "87": {
+  "name": "Wolf Raider",
+  "ai_value": 134
+ },
+ "88": {
+  "name": "Orc",
+  "ai_value": 192
+ },
+ "89": {
+  "name": "Orc Chieftain",
+  "ai_value": 240
+ },
+ "90": {
+  "name": "Ogre",
+  "ai_value": 416
+ },
+ "91": {
+  "name": "Ogre Mage",
+  "ai_value": 672
+ },
+ "92": {
+  "name": "Roc",
+  "ai_value": 1027
+ },
+ "93": {
+  "name": "Thunderbird",
+  "ai_value": 1106
+ },
+ "94": {
+  "name": "Cyclops",
+  "ai_value": 1266
+ },
+ "95": {
+  "name": "Cyclops King",
+  "ai_value": 1443
+ },
+ "96": {
+  "name": "Behemoth",
+  "ai_value": 3162
+ },
+ "97": {
+  "name": "Ancient Behemoth",
+  "ai_value": 6168
+ },
+ "98": {
+  "name": "Gnoll",
+  "ai_value": 56
+ },
+ "99": {
+  "name": "Gnoll Marauder",
+  "ai_value": 90
+ },
+ "100": {
+  "name": "Lizardman",
+  "ai_value": 126
+ },
+ "101": {
+  "name": "Lizard Warrior",
+  "ai_value": 156
+ },
+ "102": {
+  "name": "Gorgon",
+  "ai_value": 890
+ },
+ "103": {
+  "name": "Mighty Gorgon",
+  "ai_value": 1028
+ },
+ "104": {
+  "name": "Serpent Fly",
+  "ai_value": 268
+ },
+ "105": {
+  "name": "Dragon Fly",
+  "ai_value": 312
+ },
+ "106": {
+  "name": "Basilisk",
+  "ai_value": 552
+ },
+ "107": {
+  "name": "Greater Basilisk",
+  "ai_value": 714
+ },
+ "108": {
+  "name": "Wyvern",
+  "ai_value": 1350
+ },
+ "109": {
+  "name": "Wyvern Monarch",
+  "ai_value": 1518
+ },
+ "110": {
+  "name": "Hydra",
+  "ai_value": 4120
+ },
+ "111": {
+  "name": "Chaos Hydra",
+  "ai_value": 5931
+ },
+ "112": {
+  "name": "Air Elemental",
+  "ai_value": 356
+ },
+ "113": {
+  "name": "Earth Elemental",
+  "ai_value": 330
+ },
+ "114": {
+  "name": "Fire Elemental",
+  "ai_value": 345
+ },
+ "115": {
+  "name": "Water Elemental",
+  "ai_value": 315
+ },
+ "116": {
+  "name": "Gold Golem",
+  "ai_value": 600
+ },
+ "117": {
+  "name": "Diamond Golem",
+  "ai_value": 775
+ },
+ "118": {
+  "name": "Pixie",
+  "ai_value": 55
+ },
+ "119": {
+  "name": "Sprite",
+  "ai_value": 95
+ },
+ "120": {
+  "name": "Psychic Elemental",
+  "ai_value": 1669
+ },
+ "121": {
+  "name": "Magic Elemental",
+  "ai_value": 2012
+ },
+ "123": {
+  "name": "Ice Elemental",
+  "ai_value": 380
+ },
+ "125": {
+  "name": "Magma Elemental",
+  "ai_value": 490
+ },
+ "127": {
+  "name": "Storm Elemental",
+  "ai_value": 486
+ },
+ "129": {
+  "name": "Energy Elemental",
+  "ai_value": 470
+ },
+ "130": {
+  "name": "Firebird",
+  "ai_value": 4336
+ },
+ "131": {
+  "name": "Phoenix",
+  "ai_value": 6721
+ },
+ "132": {
+  "name": "Azure Dragon",
+  "ai_value": 78843
+ },
+ "133": {
+  "name": "Crystal Dragon",
+  "ai_value": 39338
+ },
+ "134": {
+  "name": "Faerie Dragon",
+  "ai_value": 30501
+ },
+ "135": {
+  "name": "Rust Dragon",
+  "ai_value": 26433
+ },
+ "136": {
+  "name": "Enchanter",
+  "ai_value": 1210
+ },
+ "137": {
+  "name": "Sharpshooter",
+  "ai_value": 585
+ },
+ "138": {
+  "name": "Halfling",
+  "ai_value": 75
+ },
+ "139": {
+  "name": "Peasant",
+  "ai_value": 15
+ },
+ "140": {
+  "name": "Boar",
+  "ai_value": 60
+ },
+ "141": {
+  "name": "Mummy",
+  "ai_value": null
+ },
+ "142": {
+  "name": "Nomad",
+  "ai_value": 345
+ },
+ "143": {
+  "name": "Rogue",
+  "ai_value": 135
+ },
+ "144": {
+  "name": "Troll",
+  "ai_value": 1024
+ },
+ "151": {
+  "name": "Sea Dog",
+  "ai_value": 602
+ },
+ "153": {
+  "name": "Nymph",
+  "ai_value": 57
+ },
+ "154": {
+  "name": "Oceanid",
+  "ai_value": 75
+ },
+ "155": {
+  "name": "Crew Mate",
+  "ai_value": 155
+ },
+ "156": {
+  "name": "Seaman",
+  "ai_value": 174
+ },
+ "157": {
+  "name": "Pirate",
+  "ai_value": 312
+ },
+ "158": {
+  "name": "Corsair",
+  "ai_value": 407
+ },
+ "159": {
+  "name": "Stormbird",
+  "ai_value": 502
+ },
+ "160": {
+  "name": "Ayssid",
+  "ai_value": 645
+ },
+ "161": {
+  "name": "Sea Witch",
+  "ai_value": 790
+ },
+ "162": {
+  "name": "Sorceress",
+  "ai_value": 967
+ },
+ "163": {
+  "name": "Nix",
+  "ai_value": 1415
+ },
+ "164": {
+  "name": "Nix Warrior",
+  "ai_value": 2116
+ },
+ "165": {
+  "name": "Sea Serpent",
+  "ai_value": 3953
+ },
+ "166": {
+  "name": "Haspid",
+  "ai_value": 7220
+ },
+ "167": {
+  "name": "Satyr",
+  "ai_value": 500
+ },
+ "168": {
+  "name": "Fangarm",
+  "ai_value": 929
+ },
+ "169": {
+  "name": "Leprechaun",
+  "ai_value": 400
+ },
+ "170": {
+  "name": "Steel Golem",
+  "ai_value": 550
+ },
+ "171": {
+  "name": "Halfling Grenadier",
+  "ai_value": 95
+ },
+ "172": {
+  "name": "Mechanic",
+  "ai_value": 170
+ },
+ "173": {
+  "name": "Engineer",
+  "ai_value": 278
+ },
+ "174": {
+  "name": "Armadillo",
+  "ai_value": 198
+ },
+ "175": {
+  "name": "Bellwether Armadillo",
+  "ai_value": 256
+ },
+ "176": {
+  "name": "Automaton",
+  "ai_value": 669
+ },
+ "177": {
+  "name": "Sentinel Automaton",
+  "ai_value": 889
+ },
+ "178": {
+  "name": "Sandworm",
+  "ai_value": 991
+ },
+ "179": {
+  "name": "Olgoi-Khorkhoi",
+  "ai_value": 1220
+ },
+ "180": {
+  "name": "Gunslinger",
+  "ai_value": 1351
+ },
+ "181": {
+  "name": "Bounty Hunter",
+  "ai_value": 1454
+ },
+ "182": {
+  "name": "Couatl",
+  "ai_value": 1806
+ },
+ "183": {
+  "name": "Crimson Couatl",
+  "ai_value": 2660
+ },
+ "184": {
+  "name": "Dreadnought",
+  "ai_value": 3879
+ },
+ "185": {
+  "name": "Juggernaut",
+  "ai_value": 6432
+ },
+ "186": {
+  "name": "Kobold",
+  "ai_value": 52
+ },
+ "187": {
+  "name": "Kobold Foreman",
+  "ai_value": 70
+ },
+ "188": {
+  "name": "Mountain Ram",
+  "ai_value": 145
+ },
+ "189": {
+  "name": "Argali",
+  "ai_value": 195
+ },
+ "190": {
+  "name": "Snow Elf",
+  "ai_value": 280
+ },
+ "191": {
+  "name": "Steel Elf",
+  "ai_value": 375
+ },
+ "192": {
+  "name": "Yeti",
+  "ai_value": 490
+ },
+ "193": {
+  "name": "Yeti Runemaster",
+  "ai_value": 630
+ },
+ "194": {
+  "name": "Shaman",
+  "ai_value": 780
+ },
+ "195": {
+  "name": "Great Shaman",
+  "ai_value": 1050
+ },
+ "196": {
+  "name": "Mammoth",
+  "ai_value": 1850
+ },
+ "197": {
+  "name": "War Mammoth",
+  "ai_value": 2500
+ },
+ "198": {
+  "name": "Jotunn",
+  "ai_value": 4500
+ },
+ "199": {
+  "name": "Jotunn Warlord",
+  "ai_value": 7000
+ }
+}
