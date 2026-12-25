@@ -52,6 +52,36 @@ def validate(root: Path, labels: Path = Path("labels/outcomes.csv")) -> None:
 
 
 @app.command()
+def calibrate(root: Path, labels: Path = Path("labels/outcomes_mp.csv"), prior_strength: float = 16.0) -> None:
+    """Check the index on two-player matches with known winners and fit weights (leave-one-match-out).
+
+    ``labels`` is a csv with columns ``folder`` (relative to ROOT), ``winner`` (Red/Blue). Folders may hold
+    .GM1 or .GM2 saves. The fit is pulled towards the current weights so a handful of matches cannot overfit.
+    """
+    import pandas as pd
+
+    from . import advantage, calibrate as c
+    from .web import service
+
+    lab = pd.read_csv(labels)
+    frames: dict[str, pd.DataFrame] = {}
+    for r in lab.itertuples():
+        d = root / r.folder
+        files = [(f.name, f.read_bytes()) for f in sorted(d.iterdir()) if f.is_file() and f.suffix.lower().startswith(".gm")]
+        if files:
+            frames[r.folder] = pd.DataFrame(service.analyze(files)["rows"])
+    ms = c.to_matches(frames, dict(zip(lab.folder, lab.winner)))
+    typer.echo(f"{len(ms)} usable matches ({sum(m.y for m in ms)} won by Red)")
+    for name, fn in (("current weights", c.predict_with_weights(advantage.Weights())),
+                     ("fitted (prior)", c.predict_fitted(prior_strength, use_prior=True)),
+                     ("fitted (free)", c.predict_fitted(2.0))):
+        ev = c.evaluate(ms, fn)
+        typer.echo(f"{name:16s} held-out log-loss {ev.logloss.mean():.3f}  days rated correctly {ev.acc.mean():.0%}")
+    beta = c.fit_all(ms, prior_strength, use_prior=True)
+    typer.echo(f"suggested weights: {c.to_weights(beta)}")
+
+
+@app.command()
 def serve(host: str = "127.0.0.1", port: int = 8000, open_browser: bool = True) -> None:
     """Start the web UI. Local-folder analysis is enabled only on loopback hosts."""
     import os

@@ -10,6 +10,12 @@ income/army to heroes. Checked on 8 decided games vs the computer (always won by
 this is a sanity check, not a calibration): share of days the winner is rated >50% went 29% -> 46%.
 A full fit collapses to "heroes only", which just separates the human from the AI, so weights were
 only moved part of the way.
+
+v1.2 (2026-12): fitted on 6 two-human matches with PROVISIONAL outcomes (the side clearly ahead in towns at
+the last save; real results were not available), pulled towards v1.1 (ridge prior, strength chosen leave-one-match-out).
+Held-out: log-loss 0.515 -> 0.467, days rated correctly 77% -> 84%; vs-computer matches not worse. Treasury weight
+fell (hoarded gold did not predict the result), army grew. Re-run ``h3analyzer calibrate`` once real results are
+in ``labels/outcomes_mp.csv``; until then treat these weights as a mild adjustment, not a calibration.
 """
 from __future__ import annotations
 
@@ -25,11 +31,11 @@ RES_GOLD = {"wood": 125, "ore": 125, "mercury": 250, "sulfur": 250, "crystal": 2
 @dataclass(frozen=True)
 class Weights:
     income: float = 0.20
-    treasury: float = 0.10
-    army: float = 0.20
-    towns: float = 0.25
-    heroes: float = 0.25
-    sharpness: float = 6.0  # score difference -> probability steepness
+    treasury: float = 0.03
+    army: float = 0.29
+    towns: float = 0.22
+    heroes: float = 0.26
+    sharpness: float = 6.25  # score difference -> probability steepness
 
     def components(self) -> dict[str, float]:
         return {k: getattr(self, k) for k in ("income", "treasury", "army", "towns", "heroes")}
