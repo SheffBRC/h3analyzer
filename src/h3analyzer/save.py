@@ -80,6 +80,8 @@ class HeroRec:
     equipment: dict[str, tuple[int, int]] = field(default_factory=dict)  # slot -> (artifact id, scroll spell)
     backpack: list[tuple[int, int]] = field(default_factory=list)
     spellbook: list[int] = field(default_factory=list)  # spell ids in the book
+    z: int = 0  # 0 surface, 1 underground
+    on_map: bool = True  # False: inside a town/boat or inactive
 
 
 @dataclass
@@ -218,6 +220,14 @@ def parse_hero(d: bytes, b: int) -> HeroRec | None:
             arts.append(a)
             backpack.append((a, sp))
     spellbook = [i for i, v in enumerate(d[b + 242 : b + 312]) if v == 1]
+    # Map position sits 26 bytes *before* the record (x, y, z as uint16; on-map flag at -20).
+    # With a hero biography the layout shifts, so implausible values are reported as unknown (-1).
+    x = y = -1
+    z, on_map = 0, True
+    if b >= 26:
+        px, py, pz = struct.unpack_from("<HHH", d, b - 26)
+        if px < 256 and py < 256 and pz <= 1:
+            x, y, z, on_map = px, py, pz, d[b - 20] == 1
     skills = {i: v for i, v in enumerate(d[b + 182 : b + 212]) if v}
     return HeroRec(
         hero_type=d[b + 10],
@@ -234,8 +244,10 @@ def parse_hero(d: bytes, b: int) -> HeroRec | None:
         army=_stacks(d, b + 113, b + 141),
         artifacts=arts,
         skills=skills,
-        x=d[b + 15],
-        y=d[b + 16],
+        x=x,
+        y=y,
+        z=z,
+        on_map=on_map,
         equipment=equipment,
         backpack=backpack,
         spellbook=spellbook,

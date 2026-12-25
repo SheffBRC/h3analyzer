@@ -36,6 +36,17 @@ def _town(t) -> dict:
     }
 
 
+def _map(data: SaveData, heroes_ok: bool) -> dict:
+    """Everything with a position, for the map view. owner: colour name or None (neutral)."""
+    own = lambda o: PLAYER_COLORS[o] if 0 <= o < 8 else None  # noqa: E731
+    return {
+        "towns": [{"x": t.x, "y": t.y, "z": t.z, "owner": own(t.owner), "name": t.name, "type": names.town_type(t.town_type)} for t in data.towns],
+        "mines": [{"x": m.x, "y": m.y, "z": m.z, "owner": own(m.owner), "kind": RESOURCE_NAMES[m.kind]} for m in data.mines if m.kind != 100],
+        "heroes": [{"x": h.x, "y": h.y, "z": h.z, "owner": own(h.owner), "name": h.name or "(без имени)", "level": h.level}
+                   for h in data.heroes if heroes_ok and h.owner < 8 and h.x >= 0 and h.on_map],
+    }
+
+
 def day_details(ref, data: SaveData) -> dict:
     inc = income.daily_income(data)
     heroes_ok = not data.warnings
@@ -63,4 +74,4 @@ def day_details(ref, data: SaveData) -> dict:
             "heroes": [_hero(h) for h in sorted(heroes, key=lambda h: -h.level)],
             "army_total": [{"name": n, "count": c} for n, c in total.most_common()],
         })
-    return {"day": ref.day_index, "label": ref.label, "heroes_available": heroes_ok, "players": players}
+    return {"day": ref.day_index, "label": ref.label, "heroes_available": heroes_ok, "players": players, "map": _map(data, heroes_ok)}

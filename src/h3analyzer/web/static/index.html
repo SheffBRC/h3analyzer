@@ -121,6 +121,24 @@
   .chip.exp { border-color:var(--gold); color:var(--gold2); } .chip.adv { border-color:#a9b4c0; } .chip.bas { color:#c9bb94; }
   .chip.art { border-color:#6b4c1f; } .chip.spell { border-color:#3f5a7a; color:#bcd3f0; }
   .sub { margin:8px 0 3px; font:600 11px var(--serif); letter-spacing:.12em; text-transform:uppercase; color:var(--mute); }
+  .chronbar { display:flex; gap:18px; align-items:center; flex-wrap:wrap; margin:10px 0; font-size:13px; color:var(--mute); }
+  .chronbar select { font:13px var(--body); color:var(--ink); background:var(--inset); border:1px solid var(--gold-dark); border-radius:3px; padding:4px 8px; }
+  #chronicle { max-height:520px; overflow:auto; border:1px solid var(--line); border-radius:3px; background:var(--inset); padding:4px 0; }
+  .evday { display:flex; align-items:center; gap:10px; padding:6px 14px 2px; margin-top:6px; font:600 12px var(--serif); letter-spacing:.1em; text-transform:uppercase; color:var(--gold); cursor:pointer; }
+  .evday:hover, .evday.sel { color:var(--gold2); }
+  .evday.sel { background:rgba(217,174,76,.12); }
+  .evday span { color:var(--mute); font-weight:400; letter-spacing:.04em; text-transform:none; }
+  .evday a { margin-left:auto; color:var(--mute); font:12px var(--body); text-transform:none; letter-spacing:0; }
+  .ev { display:flex; gap:10px; padding:2px 14px 2px 22px; font-size:14px; border-left:3px solid transparent; }
+  .ev i { font-style:normal; width:16px; text-align:center; color:var(--pc,#999); filter:brightness(1.25); }
+  .ev.imp2 { font-weight:600; border-left-color:var(--gold); background:rgba(217,174,76,.06); }
+  .ev.imp3 { font-weight:700; border-left-color:#ff6a5a; background:rgba(224,69,58,.12); color:#ffb4aa; }
+  .ev.imp0 { color:var(--mute); font-size:13px; }
+  .maptools { display:flex; justify-content:space-between; align-items:center; gap:14px; flex-wrap:wrap; margin-bottom:6px; }
+  .maplegend { display:flex; gap:14px; flex-wrap:wrap; font-size:13px; color:var(--mute); }
+  .maplegend b { display:inline-block; width:11px; height:11px; margin-right:5px; vertical-align:-1px; border:1px solid #000; }
+  #mapLevels button.on { border-color:var(--gold2); color:var(--gold2); box-shadow:0 0 10px rgba(217,174,76,.4); }
+  #mapChart { border:1px solid var(--line); border-radius:3px; background:rgba(0,0,0,.25); margin-bottom:14px; }
   @media (max-width:700px) { .res { grid-template-columns:repeat(2,1fr) !important; }
   }
   @media (max-width:700px) { .grid, .players { grid-template-columns:1fr; } input[type=text] { min-width:0; width:100%; } .daybar b { min-width:0; font-size:12px; } header h1 { font-size:24px; } }
@@ -132,7 +150,7 @@
   <p>Анализ автосохранений: экономика, армия, города, герои и индекс преимущества по дням</p>
 </header>
 <nav class="tabs" id="tabs">
-  <a href="#load">Загрузка</a><a href="#indexCard" class="res-tab hidden">Индекс</a><a href="#charts" class="res-tab hidden">Графики</a><a href="#daySection" class="res-tab hidden">Срез дня</a>
+  <a href="#load">Загрузка</a><a href="#indexCard" class="res-tab hidden">Индекс</a><a href="#charts" class="res-tab hidden">Графики</a><a href="#chronicleCard" class="res-tab hidden">Хроника</a><a href="#daySection" class="res-tab hidden">Срез дня</a>
 </nav>
 <main>
   <section class="card" id="load">
@@ -170,10 +188,25 @@
 
     <section class="grid" id="charts" style="margin-bottom:22px"></section>
 
+    <section class="card" id="chronicleCard">
+      <h2>Хроника</h2>
+      <div class="note">Что изменилось между соседними сохранениями: захваты городов, потери героев, обвалы армии. Золотые треугольники внизу графика индекса — те же крупные события. Клик по дню выбирает его на графиках и в срезе.</div>
+      <div class="chronbar">
+        <label><input type="checkbox" id="evMinor"> мелкие события (найм героев, уровни, артефакты, шахты, казна)</label>
+        <select id="evPlayer"></select>
+      </div>
+      <div id="chronicle"></div>
+    </section>
+
     <section class="card" id="daySection">
       <h2>Срез дня</h2>
       <div class="note">Ресурсы, города, герои, армии, артефакты и заклинания на выбранный день. День можно выбрать ползунком, стрелками ← → на клавиатуре или кликом по любому графику; выбранный день отмечен на графиках золотой линией. Названия игровых объектов — на английском (как в таблицах игры).</div>
       <div class="daybar"><button id="dayPrev">←</button><input type="range" id="daySlider" min="0" max="0" value="0"><button id="dayNext">→</button><b id="dayLabel"></b></div>
+      <div id="mapBox">
+        <div class="maptools"><div class="maplegend" id="mapLegend"></div><div id="mapLevels" class="row"></div></div>
+        <div id="mapChart" style="height:600px"></div>
+        <div class="note" id="mapNote"></div>
+      </div>
       <div id="dayBody"></div>
     </section>
   </div>
@@ -407,6 +440,8 @@ function renderDay() {
   const open = new Set([...document.querySelectorAll("#dayBody details[open] > summary")].map(e => e.textContent));
   $("dayBody").innerHTML = `<div class="players">${d.players.map(p => playerHtml(p, d.heroes_available, prevOf(p.color))).join("")}</div>`;
   document.querySelectorAll("#dayBody details").forEach(e => { if (open.has(e.firstChild.textContent)) e.open = true; });
+  drawMap();
+  hilightChronicle();
 }
 
 function initDay(reset) {
@@ -418,6 +453,75 @@ function initDay(reset) {
 $("daySlider").oninput = e => setDay(+e.target.value);
 $("dayPrev").onclick = () => setDay(selDay - 1);
 $("dayNext").onclick = () => setDay(selDay + 1);
+
+// ---- chronicle ----------------------------------------------------------------------------------
+const EV_ICON = {town:"♜", hero:"♞", hero_lost:"✝", level:"▲", artifact:"◈", mine:"◉", army:"⚔︎", elim:"☠︎", gold:"●"};
+function renderChronicle() {
+  const minor = $("evMinor").checked, who = $("evPlayer").value;
+  const evs = (DATA.events || []).filter(e => (minor || e.importance >= 1) && (!who || e.player === who));
+  if (!evs.length) { $("chronicle").innerHTML = `<div class="note" style="padding:12px 16px">Событий нет${minor ? "" : " (включите «мелкие события», чтобы увидеть больше)"}.</div>`; return; }
+  const byDay = new Map();
+  evs.forEach(e => (byDay.get(e.day) || byDay.set(e.day, []).get(e.day)).push(e));
+  $("chronicle").innerHTML = [...byDay].map(([day, list]) => `<div class="evday" data-day="${day}">день ${day} <span>${esc(list[0].label)}</span><a href="#daySection" data-go="${day}">срез дня →</a></div>` +
+    list.map(e => `<div class="ev imp${e.importance}" style="--pc:${COLORS[e.player] || "#999"}"><i>${EV_ICON[e.kind] || "•"}</i><div>${esc(e.text)}</div></div>`).join("")).join("");
+  hilightChronicle();
+}
+function hilightChronicle() {
+  const day = DATA.details[selDay] && DATA.details[selDay].day;
+  document.querySelectorAll("#chronicle .evday").forEach(el => el.classList.toggle("sel", +el.dataset.day === day));
+}
+$("evMinor").onchange = $("evPlayer").onchange = () => renderChronicle();
+$("chronicle").addEventListener("click", e => {
+  const el = e.target.closest(".evday"); if (!el) return;
+  const i = DATA.details.findIndex(d => d.day === +el.dataset.day); if (i >= 0) setDay(i);
+});
+
+// ---- map ----------------------------------------------------------------------------------------
+let mapLevel = 0, MAPB = null;
+function mapBounds() {
+  if (MAPB) return MAPB;
+  let x0 = 1e9, x1 = -1, y0 = 1e9, y1 = -1, ug = false;
+  DATA.details.forEach(d => ["towns", "mines", "heroes"].forEach(k => d.map[k].forEach(o => {
+    if (o.x < 0) return; x0 = Math.min(x0, o.x); x1 = Math.max(x1, o.x); y0 = Math.min(y0, o.y); y1 = Math.max(y1, o.y); if (o.z) ug = true; })));
+  return MAPB = {x0, x1, y0, y1, ug};
+}
+function drawMap() {
+  const d = DATA.details[selDay], m = d.map, B = mapBounds(), lv = mapLevel;
+  const col = o => o ? (COLORS[o] || "#999") : "#8d8f96", at = a => a.filter(o => o.z === lv);
+  const own = o => o || "нейтральный";
+  const towns = at(m.towns), mines = at(m.mines), heroes = at(m.heroes);
+  const traces = [];
+  // short trails: where each hero stood during the previous days
+  if (d.heroes_available) {
+    const lo = Math.max(0, selDay - 6);
+    heroes.forEach(h => {
+      const pts = [];
+      for (let i = lo; i <= selDay; i++) { const p = DATA.details[i].map.heroes.find(x => x.name === h.name && x.owner === h.owner && x.z === lv); if (p) pts.push(p); }
+      if (pts.length > 1) traces.push({x: pts.map(p => p.x), y: pts.map(p => p.y), mode:"lines", line:{color:col(h.owner), width:1.5, dash:"dot"}, opacity:.6, hoverinfo:"skip", showlegend:false});
+    });
+  }
+  traces.push({x: mines.map(o => o.x), y: mines.map(o => o.y), mode:"markers", name:"шахты", showlegend:false,
+    marker:{symbol:"circle", size:7, color: mines.map(o => col(o.owner)), line:{color:"#000", width:1}, opacity:.9},
+    text: mines.map(o => `Шахта: ${RES_LABEL[o.kind] || o.kind}<br>${own(o.owner)}`), hovertemplate:"%{text}<extra></extra>"});
+  traces.push({x: towns.map(o => o.x), y: towns.map(o => o.y), mode:"markers", name:"города", showlegend:false,
+    marker:{symbol:"square", size:15, color: towns.map(o => o.owner ? col(o.owner) : "rgba(0,0,0,0)"), line:{color: towns.map(o => o.owner ? "#f3d98a" : "#8d8f96"), width:2}},
+    text: towns.map(o => `${esc(o.name)}<br>${esc(o.type)}<br>${own(o.owner)}`), hovertemplate:"%{text}<extra></extra>"});
+  if (d.heroes_available) traces.push({x: heroes.map(o => o.x), y: heroes.map(o => o.y), mode:"markers", name:"герои", showlegend:false,
+    marker:{symbol:"diamond", size:13, color: heroes.map(o => col(o.owner)), line:{color:"#fff", width:1.5}},
+    text: heroes.map(o => `${esc(o.name)} · ур. ${o.level}<br>${own(o.owner)}`), hovertemplate:"%{text}<extra></extra>"});
+  const pad = 4;
+  Plotly.react("mapChart", traces, {...THEME, margin:{t:8,r:8,b:30,l:36}, hovermode:"closest", dragmode:"pan",
+    uirevision: `${B.x0}${B.x1}${B.y0}${B.y1}${lv}`,
+    xaxis:{...AX, range:[B.x0 - pad, B.x1 + pad], constrain:"domain"},
+    yaxis:{...AX, range:[B.y1 + pad, B.y0 - pad], scaleanchor:"x", scaleratio:1}},
+    {displaylogo:false, responsive:true, scrollZoom:true});
+  $("mapLegend").innerHTML = DATA.players.map(c => `<span><b style="background:${COLORS[c] || "#999"}"></b>${esc(c)}</span>`).join("")
+    + `<span><b style="background:transparent;border-color:#8d8f96"></b>нейтральные</span><span>■ город · ◆ герой · ● шахта</span>`;
+  $("mapLevels").innerHTML = B.ug ? ["Поверхность", "Подземелье"].map((n, i) => `<button data-lv="${i}" class="${i === lv ? "on" : ""}">${n}</button>`).join("") : "";
+  $("mapNote").textContent = d.heroes_available ? "Пунктир — путь героя за последние дни. Колесо — масштаб, перетаскивание — сдвиг."
+    : "Позиции героев недоступны в этом сейве (формат .GM2). Города и шахты показаны.";
+}
+$("mapLevels").addEventListener("click", e => { const b = e.target.closest("button[data-lv]"); if (b) { mapLevel = +b.dataset.lv; drawMap(); } });
 
 function upload(files) {
   const saves = files.filter(f => /\.(gm\d|cgm|zip)$/i.test(f.name));
@@ -464,10 +568,13 @@ function render(keepWeights = false) {
   const note = DATA.heroes_available === false
     ? `<div class="msg warn" style="grid-column:1/-1">Графики «Сила армии» и «Сумма уровней героев» скрыты: в этих сейвах (обычно .GM2 — игра с человеком) данные героев зашифрованы и пока не читаются. Армия в гарнизонах городов без героев дала бы ложную картину.</div>` : "";
   $("charts").innerHTML = note + shown.map(([k, t]) => `<div class="card"><h2>${t}</h2><div id="c_${k}" style="height:300px"></div></div>`).join("");
+  MAPB = null;
+  $("evPlayer").innerHTML = `<option value="">Все игроки</option>` + DATA.players.map(c => `<option>${esc(c)}</option>`).join("");
   CHART_IDS = ["chartP", ...shown.map(([k]) => "c_" + k)];
   drawP();
   shown.forEach(([k]) => drawLine("c_" + k, k));
   initDay(!keepWeights);
+  renderChronicle();
 }
 function slider(k, name, min, max, step) {
   return `<label>${name}<output>${W[k]}</output><input type="range" data-k="${k}" min="${min}" max="${max}" step="${step}" value="${W[k]}"></label>`;
@@ -496,6 +603,11 @@ function drawP() {
     x: rs.map(r => r.day), y: rs.map(r => p.get(r)), name: c, mode: "lines",
     line: {color: COLORS[c], width: 2.5}, text: rs.map(r => r.label), hovertemplate: "%{text}: %{y:.0%}<extra>" + c + "</extra>",
   }));
+  const major = new Map();
+  (DATA.events || []).filter(e => e.importance >= 2).forEach(e => (major.get(e.day) || major.set(e.day, []).get(e.day)).push(e.text));
+  if (major.size) traces.push({x:[...major.keys()], y:[...major.keys()].map(() => 0.035), mode:"markers", name:"события", showlegend:false,
+    marker:{symbol:"triangle-up", size:11, color:"#f3d98a", line:{color:"#000", width:1}}, text:[...major.values()].map(a => a.map(esc).join("<br>")),
+    hovertemplate:"%{text}<extra>событие</extra>"});
   const el = $("chartP");
   Plotly.react("chartP", traces, {...THEME, margin:{t:10,r:10,b:40,l:55}, yaxis:{...AX, range:[0,1], tickformat:".0%", title:"P(победа)"},
     xaxis:{...AX, title:"День"}, hovermode:"x unified", shapes:shapesFor("chartP")}, {displaylogo:false, responsive:true});

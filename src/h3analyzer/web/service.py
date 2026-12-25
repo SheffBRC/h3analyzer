@@ -13,6 +13,7 @@ import pandas as pd
 from .. import advantage, report, save
 from ..extract import SaveRef, build, parse_name
 from .details import day_details
+from .events import build_events
 
 MAX_FILES = 300
 MAX_FILE_BYTES = 40 * 1024 * 1024
@@ -136,6 +137,7 @@ def analyze(uploads: list[tuple[str, bytes]]) -> dict:
         "players": sorted(df["color"].unique().tolist()),
         "rows": df[cols].to_dict("records"),
         "details": [day_details(ref, data) for ref, data in parsed],
+        "events": build_events(parsed, df),
         "warnings": warnings,
         "weights": weights,
         "heroes_available": not no_heroes,

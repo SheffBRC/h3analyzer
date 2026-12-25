@@ -202,3 +202,12 @@ def test_analysis_contains_day_details(client):
     assert p["towns"] and "buildings" in p["towns"][0] and "garrison" in p["towns"][0]
     h = p["heroes"][0]
     assert h["level"] >= 1 and {"skills", "army", "equipment", "backpack", "spells"} <= h.keys()
+
+
+@needs_saves
+def test_analysis_contains_map_and_events(client):
+    r = client.post("/api/analyze", files=_files(8)).json()
+    m = r["details"][-1]["map"]
+    assert m["towns"] and m["mines"] and all(0 <= t["x"] < 256 and t["z"] in (0, 1) for t in m["towns"])
+    assert all(h["x"] >= 0 for h in m["heroes"])  # unknown positions are dropped, never plotted at (-1, -1)
+    assert isinstance(r["events"], list) and all({"day", "kind", "importance", "text"} <= e.keys() for e in r["events"])
