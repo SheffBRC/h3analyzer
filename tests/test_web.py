@@ -234,3 +234,25 @@ def test_analysis_contains_map_and_events(client):
     assert m["towns"] and m["mines"] and all(0 <= t["x"] < 256 and t["z"] in (0, 1) for t in m["towns"])
     assert all(h["x"] >= 0 for h in m["heroes"])  # unknown positions are dropped, never plotted at (-1, -1)
     assert isinstance(r["events"], list) and all({"day", "kind", "importance", "text"} <= e.keys() for e in r["events"])
+
+
+def test_map_object_classification():
+    from h3analyzer.save import MapObject
+    from h3analyzer.web.mapobjects import classify
+    mk = lambda cls, sub=0, name="x.def": MapObject(5, 5, 0, cls, sub, name)  # noqa: E731
+    assert classify(mk(54, 39, "avwnagx0.def")) == ("monster", "Охрана: Naga Queen")
+    assert classify(mk(79, 6, "avtgold0.def")) == ("resource", "Золото")
+    assert classify(mk(5, 21, "ava0021.def")) == ("artifact", "Helm of Chaos")
+    assert classify(mk(53)) is None and classify(mk(98)) is None  # mines/towns come with owners from their own records
+    assert classify(mk(134, 0, "avlmtds3.def")) is None and classify(mk(140, 0, "grsmnt03.def")) is None  # scenery
+    assert classify(mk(146, 0, "avxtwngt.def")) == ("other", "Town Gate")
+
+
+@needs_saves
+def test_analysis_contains_map_catalogue(client):
+    r = client.post("/api/analyze", files=_files(3)).json()
+    mo = r["map_objects"]
+    kinds = {o[3] for o in mo["objects"]}
+    assert {"monster", "resource", "artifact"} <= kinds and mo["size"] >= 36
+    assert all(len(row) == mo["size"] for row in mo["obstacles"]["0"]) and len(mo["obstacles"]["0"]) == mo["size"]
+    assert any(c != "0" for row in mo["obstacles"]["0"] for c in row)  # scenery produced an obstacle density

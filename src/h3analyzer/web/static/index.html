@@ -137,6 +137,10 @@
   .maptools { display:flex; justify-content:space-between; align-items:center; gap:14px; flex-wrap:wrap; margin-bottom:6px; }
   .maplegend { display:flex; gap:14px; flex-wrap:wrap; font-size:13px; color:var(--mute); }
   .maplegend b { display:inline-block; width:11px; height:11px; margin-right:5px; vertical-align:-1px; border:1px solid #000; }
+  .layers { display:flex; flex-wrap:wrap; gap:6px; margin:0 0 8px; }
+  .layers button { font:600 12px var(--body); padding:4px 10px; letter-spacing:0; opacity:.55; }
+  .layers button.on { opacity:1; border-color:var(--gold2); color:var(--gold2); }
+  .layers i { font-style:normal; margin-right:5px; }
   #mapLevels button.on { border-color:var(--gold2); color:var(--gold2); box-shadow:0 0 10px rgba(217,174,76,.4); }
   #mapChart { border:1px solid var(--line); border-radius:3px; background:rgba(0,0,0,.25); margin-bottom:14px; }
   @media (max-width:700px) { .res { grid-template-columns:repeat(2,1fr) !important; }
@@ -204,6 +208,7 @@
       <div class="daybar"><button id="dayPrev">←</button><input type="range" id="daySlider" min="0" max="0" value="0"><button id="dayNext">→</button><b id="dayLabel"></b></div>
       <div id="mapBox">
         <div class="maptools"><div class="maplegend" id="mapLegend"></div><div id="mapLevels" class="row"></div></div>
+        <div id="mapLayers" class="layers"></div>
         <div id="mapChart" style="height:600px"></div>
         <div class="note" id="mapNote"></div>
       </div>
@@ -478,11 +483,29 @@ $("chronicle").addEventListener("click", e => {
 
 // ---- map ----------------------------------------------------------------------------------------
 let mapLevel = 0, MAPB = null;
+const LAYER_STYLE = {
+  monster:  {name:"Охраны",    sym:"triangle-down", color:"#e0453a", size:9,  glyph:"▼"},
+  artifact: {name:"Артефакты", sym:"star",          color:"#c9a0ff", size:10, glyph:"★"},
+  dwelling: {name:"Жилища",    sym:"pentagon",      color:"#7bd06a", size:10, glyph:"⬟"},
+  bank:     {name:"Банки",     sym:"hexagon",       color:"#f29a2e", size:10, glyph:"⬢"},
+  other:    {name:"Прочие объекты", sym:"circle",   color:"#35c9c0", size:7,  glyph:"●"},
+  resource: {name:"Ресурсы",   sym:"square",        color:"#f3d98a", size:5,  glyph:"■"},
+  treasure: {name:"Сокровища", sym:"diamond-open",  color:"#e8d9a0", size:7,  glyph:"◇"},
+};
+const mapLayers = {obstacles:true, monster:true, artifact:true, dwelling:true, bank:true, other:true, resource:false, treasure:false};
+let OBST = null;
+function obstacleGrid(lv) {
+  const mo = DATA.map_objects; if (!mo || !mo.obstacles[lv]) return null;
+  OBST = OBST || {};
+  return OBST[lv] || (OBST[lv] = mo.obstacles[lv].map(r => Array.from(r, c => +c)));
+}
 function mapBounds() {
   if (MAPB) return MAPB;
   let x0 = 1e9, x1 = -1, y0 = 1e9, y1 = -1, ug = false;
   DATA.details.forEach(d => ["towns", "mines", "heroes"].forEach(k => d.map[k].forEach(o => {
     if (o.x < 0) return; x0 = Math.min(x0, o.x); x1 = Math.max(x1, o.x); y0 = Math.min(y0, o.y); y1 = Math.max(y1, o.y); if (o.z) ug = true; })));
+  const mo = DATA.map_objects;
+  if (mo) { x0 = Math.min(x0, 0); y0 = Math.min(y0, 0); x1 = Math.max(x1, mo.size - 1); y1 = Math.max(y1, mo.size - 1); ug = ug || Object.keys(mo.obstacles).length > 1; }
   return MAPB = {x0, x1, y0, y1, ug};
 }
 function drawMap() {
@@ -490,7 +513,12 @@ function drawMap() {
   const col = o => o ? (COLORS[o] || "#999") : "#8d8f96", at = a => a.filter(o => o.z === lv);
   const own = o => o || "нейтральный";
   const towns = at(m.towns), mines = at(m.mines), heroes = at(m.heroes);
-  const traces = [];
+  const traces = [], mo = DATA.map_objects;
+  if (mo && mapLayers.obstacles) {
+    const z = obstacleGrid(lv);
+    if (z) traces.push({type:"heatmap", z, x0:0, dx:1, y0:0, dy:1, zmin:0, zmax:9, showscale:false, hoverinfo:"skip", xgap:0, ygap:0,
+      colorscale:[[0,"rgba(0,0,0,0)"],[.12,"rgba(74,58,34,.30)"],[.45,"rgba(104,92,52,.62)"],[1,"rgba(158,146,86,.90)"]]});
+  }
   // short trails: where each hero stood during the previous days
   if (d.heroes_available) {
     const lo = Math.max(0, selDay - 6);
@@ -499,6 +527,14 @@ function drawMap() {
       for (let i = lo; i <= selDay; i++) { const p = DATA.details[i].map.heroes.find(x => x.name === h.name && x.owner === h.owner && x.z === lv); if (p) pts.push(p); }
       if (pts.length > 1) traces.push({x: pts.map(p => p.x), y: pts.map(p => p.y), mode:"lines", line:{color:col(h.owner), width:1.5, dash:"dot"}, opacity:.6, hoverinfo:"skip", showlegend:false});
     });
+  }
+  if (mo) for (const [kind, st] of Object.entries(LAYER_STYLE)) {
+    if (!mapLayers[kind]) continue;
+    const pts = mo.objects.filter(o => o[2] === lv && o[3] === kind);
+    if (!pts.length) continue;
+    traces.push({x: pts.map(o => o[0]), y: pts.map(o => o[1]), mode:"markers", showlegend:false, name:st.name,
+      marker:{symbol:st.sym, size:st.size, color:st.color, line:{color:"#000", width:.8}, opacity:.92},
+      text: pts.map(o => esc(o[4])), hovertemplate:"%{text}<extra>" + st.name + "</extra>"});
   }
   traces.push({x: mines.map(o => o.x), y: mines.map(o => o.y), mode:"markers", name:"шахты", showlegend:false,
     marker:{symbol:"circle", size:7, color: mines.map(o => col(o.owner)), line:{color:"#000", width:1}, opacity:.9},
@@ -518,9 +554,15 @@ function drawMap() {
   $("mapLegend").innerHTML = DATA.players.map(c => `<span><b style="background:${COLORS[c] || "#999"}"></b>${esc(c)}</span>`).join("")
     + `<span><b style="background:transparent;border-color:#8d8f96"></b>нейтральные</span><span>■ город · ◆ герой · ● шахта</span>`;
   $("mapLevels").innerHTML = B.ug ? ["Поверхность", "Подземелье"].map((n, i) => `<button data-lv="${i}" class="${i === lv ? "on" : ""}">${n}</button>`).join("") : "";
-  $("mapNote").textContent = d.heroes_available ? "Пунктир — путь героя за последние дни. Колесо — масштаб, перетаскивание — сдвиг."
-    : "Позиции героев в этом сейве прочитать не удалось (неподдерживаемая версия). Города и шахты показаны.";
+  if (mo) {
+    const cnt = k => mo.objects.filter(o => o[2] === lv && o[3] === k).length;
+    $("mapLayers").innerHTML = `<button data-layer="obstacles" class="${mapLayers.obstacles ? "on" : ""}"><i style="color:#9e9256">▒</i>Препятствия и рельеф</button>`
+      + Object.entries(LAYER_STYLE).map(([k, st]) => `<button data-layer="${k}" class="${mapLayers[k] ? "on" : ""}"><i style="color:${st.color}">${st.glyph}</i>${st.name} (${cnt(k)})</button>`).join("");
+  } else $("mapLayers").innerHTML = "";
+  $("mapNote").textContent = (mo ? mo.note + " " : "") + (d.heroes_available ? "Пунктир — путь героя за последние дни. Колесо — масштаб, перетаскивание — сдвиг."
+    : "Позиции героев в этом сейве прочитать не удалось (неподдерживаемая версия). Города и шахты показаны.");
 }
+$("mapLayers").addEventListener("click", e => { const b = e.target.closest("button[data-layer]"); if (b) { mapLayers[b.dataset.layer] = !mapLayers[b.dataset.layer]; drawMap(); } });
 $("mapLevels").addEventListener("click", e => { const b = e.target.closest("button[data-lv]"); if (b) { mapLevel = +b.dataset.lv; drawMap(); } });
 
 function upload(files) {
@@ -568,7 +610,7 @@ function render(keepWeights = false) {
   const note = DATA.heroes_available === false
     ? `<div class="msg warn" style="grid-column:1/-1">Графики «Сила армии» и «Сумма уровней героев» скрыты: в этих сейвах данные героев прочитать не удалось (например, сетевые сейвы версии 44.9). Армия в гарнизонах городов без героев дала бы ложную картину.</div>` : "";
   $("charts").innerHTML = note + shown.map(([k, t]) => `<div class="card"><h2>${t}</h2><div id="c_${k}" style="height:300px"></div></div>`).join("");
-  MAPB = null;
+  MAPB = null; OBST = null;
   $("evPlayer").innerHTML = `<option value="">Все игроки</option>` + DATA.players.map(c => `<option>${esc(c)}</option>`).join("");
   CHART_IDS = ["chartP", ...shown.map(([k]) => "c_" + k)];
   drawP();

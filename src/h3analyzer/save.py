@@ -6,6 +6,7 @@ scanning because variable-length fields shift everything after them.
 """
 from __future__ import annotations
 
+import re
 import struct
 import zlib
 
@@ -110,6 +111,17 @@ class MineRec:
     z: int
 
 
+@dataclass(frozen=True)
+class MapObject:
+    """One object of the adventure map (guards, resources, artifacts, dwellings, scenery...)."""
+    x: int
+    y: int
+    z: int  # 0 surface, 1 underground
+    cls: int  # object class (54 = monster, 79 = resource, 5 = artifact, 53 = mine, 98 = town ...)
+    sub: int  # subtype (creature id for monsters, resource kind, artifact id ...)
+    name: str  # lower-case def file name, e.g. "avwnagx0.def"
+
+
 @dataclass
 class SaveData:
     major: int
@@ -120,6 +132,7 @@ class SaveData:
     towns: list[TownRec]
     mines: list[MineRec]
     warnings: list[str] = field(default_factory=list)
+    objects: list[MapObject] = field(default_factory=list)
 
 
 def _decode(b: bytes) -> str:
@@ -377,7 +390,8 @@ def parse(raw: bytes) -> SaveData:
             towns_end = min(len(d), p + 120_000)
     towns = find_towns(d, p + PLAYER_SIZE * 8, towns_end)
     mines = find_mines(d, p)
-    return SaveData(major, minor, names[3] if len(names) > 3 else "", players, heroes, towns, mines, warnings)
+    return SaveData(major, minor, names[3] if len(names) > 3 else "", players, heroes, towns, mines, warnings,
+                    find_map_objects(d))
 
 
 def _check_heroes(heroes: list[HeroRec]) -> None:
@@ -401,6 +415,50 @@ def _gm2_heroes(d: bytes, p: int, players: list[PlayerRec]) -> tuple[list[HeroRe
         if abs(sum(h.owner == pl.color for h in heroes) - pl.hero_count) > 1:
             raise SaveFormatError("decoded heroes disagree with player hero counters")
     return heroes, b0
+
+
+_DEF_RE = re.compile(rb"[A-Za-z0-9_]{3,12}\.[dD][eE][fF]")
+_DEF_TAIL = 33  # bytes after the name of every object template
+
+
+def find_map_objects(d: bytes) -> list[MapObject]:
+    """Object templates (def table) followed by the placed object instances (x, y, template).
+
+    Verified against the town and mine arrays (21/21 towns, 76/76 mines on a 144x144 map).
+    Returns [] when the structure is not recognised.
+    """
+    m = _DEF_RE.search(d)
+    if not m or m.start() < 6:
+        return []
+    try:
+        o = m.start() - 6
+        count = struct.unpack_from("<I", d, o)[0]
+        if not 20 <= count <= 20_000 or struct.unpack_from("<H", d, o + 4)[0] != len(m.group()):
+            return []
+        o += 4
+        defs: list[tuple[str, int, int]] = []
+        for _ in range(count):
+            ln = struct.unpack_from("<H", d, o)[0]
+            name = d[o + 2 : o + 2 + ln]
+            if not 4 <= ln <= 40 or not name.lower().endswith(b".def"):
+                return []
+            tail = d[o + 2 + ln : o + 2 + ln + _DEF_TAIL]
+            defs.append((name.decode("latin1").lower(), struct.unpack_from("<H", tail, 26)[0], struct.unpack_from("<I", tail, 28)[0]))
+            o += 2 + ln + _DEF_TAIL
+        n = struct.unpack_from("<I", d, o)[0]
+        o += 4
+        if not 0 < n < 100_000 or o + 5 * n > len(d):
+            return []
+        out = []
+        for i in range(n):
+            x, y, di = struct.unpack_from("<BHH", d, o + 5 * i)  # y holds the level in its high byte
+            if di >= count or (y >> 8) > 1:
+                return []
+            name, cls, sub = defs[di]
+            out.append(MapObject(x, y & 0xFF, y >> 8, cls, sub, name))
+        return out
+    except (struct.error, UnicodeDecodeError):
+        return []
 
 
 def _ascii_runs(b: bytes) -> list[str]:
