@@ -1,13 +1,3 @@
----
-title: H3 Analyzer
-emoji: 🏰
-colorFrom: red
-colorTo: blue
-sdk: docker
-app_port: 7860
-pinned: false
----
-
 # h3analyzer
 
 Parses Heroes III HotA autosave folders (`NNN.GMk`, N = month/week/day) and builds
