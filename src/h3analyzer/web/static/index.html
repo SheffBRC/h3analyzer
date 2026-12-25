@@ -112,6 +112,17 @@
   .pcard details dd { margin:0; }
   ::-webkit-scrollbar { width:12px; height:12px; } ::-webkit-scrollbar-track { background:var(--inset); }
   ::-webkit-scrollbar-thumb { background:linear-gradient(90deg,#6b4c1f,#4a3316); border:1px solid #000; border-radius:2px; }
+  .daybar { background:#17100a !important; }
+  .res { grid-template-columns:repeat(4,1fr) !important; }
+  .res div:first-child { grid-column:span 2; }
+  .res .delta { display:block; font-style:normal; font-size:11px; text-transform:none; letter-spacing:0; }
+  .delta.up { color:var(--green); } .delta.down { color:#ff8a7a; }
+  .chip em { font-style:normal; color:var(--mute); margin-right:6px; font-size:10px; text-transform:uppercase; letter-spacing:.06em; }
+  .chip.exp { border-color:var(--gold); color:var(--gold2); } .chip.adv { border-color:#a9b4c0; } .chip.bas { color:#c9bb94; }
+  .chip.art { border-color:#6b4c1f; } .chip.spell { border-color:#3f5a7a; color:#bcd3f0; }
+  .sub { margin:8px 0 3px; font:600 11px var(--serif); letter-spacing:.12em; text-transform:uppercase; color:var(--mute); }
+  @media (max-width:700px) { .res { grid-template-columns:repeat(2,1fr) !important; }
+  }
   @media (max-width:700px) { .grid, .players { grid-template-columns:1fr; } input[type=text] { min-width:0; width:100%; } .daybar b { min-width:0; font-size:12px; } header h1 { font-size:24px; } }
 </style>
 </head>
@@ -121,7 +132,7 @@
   <p>Анализ автосохранений: экономика, армия, города, герои и индекс преимущества по дням</p>
 </header>
 <nav class="tabs" id="tabs">
-  <a href="#load">Загрузка</a><a href="#indexCard" class="res-tab hidden">Индекс</a><a href="#daySection" class="res-tab hidden">Срез дня</a><a href="#charts" class="res-tab hidden">Графики</a>
+  <a href="#load">Загрузка</a><a href="#indexCard" class="res-tab hidden">Индекс</a><a href="#charts" class="res-tab hidden">Графики</a><a href="#daySection" class="res-tab hidden">Срез дня</a>
 </nav>
 <main>
   <section class="card" id="load">
@@ -157,14 +168,14 @@
       <div id="chartP" style="height:360px"></div>
     </section>
 
+    <section class="grid" id="charts" style="margin-bottom:22px"></section>
+
     <section class="card" id="daySection">
       <h2>Срез дня</h2>
-      <div class="note">Ресурсы, города, герои, армии, артефакты и заклинания на выбранный день. День можно выбрать ползунком или кликом по графику индекса. Названия игровых объектов — на английском (как в таблицах игры).</div>
+      <div class="note">Ресурсы, города, герои, армии, артефакты и заклинания на выбранный день. День можно выбрать ползунком, стрелками ← → на клавиатуре или кликом по любому графику; выбранный день отмечен на графиках золотой линией. Названия игровых объектов — на английском (как в таблицах игры).</div>
       <div class="daybar"><button id="dayPrev">←</button><input type="range" id="daySlider" min="0" max="0" value="0"><button id="dayNext">→</button><b id="dayLabel"></b></div>
       <div id="dayBody"></div>
     </section>
-
-    <section class="grid" id="charts"></section>
   </div>
 </main>
 
@@ -317,47 +328,64 @@ const RES_LABEL = {gold:"Золото", wood:"Дерево", ore:"Руда", mer
 const fmt = n => Number(n).toLocaleString("ru-RU");
 let selDay = 0, followLatest = true;
 
+let CHART_IDS = [];
+const dayShape = () => DATA && DATA.details[selDay] ? [{type:"line", xref:"x", yref:"paper", x0:DATA.details[selDay].day, x1:DATA.details[selDay].day, y0:0, y1:1, line:{color:"#f3d98a", width:1.5, dash:"dot"}}] : [];
+const shapesFor = id => id === "chartP" ? [{type:"line",xref:"paper",x0:0,x1:1,y0:.5,y1:.5,line:{color:"#d9ae4c",dash:"dot",width:1}}, ...dayShape()] : dayShape();
+function markDay() { CHART_IDS.forEach(id => { const el = $(id); if (el && el.data) Plotly.relayout(id, {shapes: shapesFor(id)}); }); }
+const pickDay = ev => { const day = ev.points[0].x, i = DATA.details.findIndex(d => d.day === day); if (i >= 0) setDay(i); };
+document.addEventListener("keydown", e => {
+  if (!DATA || !DATA.details || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
+  if (e.key === "ArrowLeft") setDay(selDay - 1); else if (e.key === "ArrowRight") setDay(selDay + 1);
+});
+
 function setDay(i, byUser = true) {
   const n = DATA.details.length;
   selDay = Math.max(0, Math.min(n - 1, i));
   if (byUser) followLatest = selDay === n - 1;
   $("daySlider").value = selDay;
   renderDay();
+  markDay();
 }
 
 function armyChips(list) {
   return list.length ? `<div class="chips">${list.map(a => `<span class="chip">${esc(a.name)} × ${fmt(a.count)}</span>`).join("")}</div>` : `<span class="note">нет</span>`;
 }
 const dl = rows => `<dl>${rows.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join("")}</dl>`;
-const list = a => a.length ? esc(a.join(", ")) : "—";
+const chips = (items, cls = "") => items.length ? `<div class="chips">${items.map(t => `<span class="chip ${cls}">${t}</span>`).join("")}</div>` : "—";
+const LV = {Expert:"exp", Advanced:"adv", Basic:"bas"};
+const skillChips = sk => sk.length ? `<div class="chips">${sk.map(x => `<span class="chip ${LV[x.level] || ""}">${esc(x.name)} <em>${esc(x.level)}</em></span>`).join("")}</div>` : "—";
 
 function heroHtml(h, open) {
   const st = h.stats;
   const head = `${esc(h.name)} · ${esc(h.class)} · ур. ${h.level} · A/D/P/K ${st.attack}/${st.defense}/${st.power}/${st.knowledge}`;
   return `<details${open ? " open" : ""}><summary>${head}</summary><div>` + dl([
     ["Опыт / мана", `${fmt(h.exp)} / ${h.mana}`],
-    ["Навыки", list(h.skills.map(s => `${s.name} (${s.level})`))],
+    ["Навыки", skillChips(h.skills)],
     ["Армия", armyChips(h.army)],
-    ["Надето", list(h.equipment.map(e => `${e.slot}: ${e.name}`))],
-    ["Рюкзак", list(h.backpack)],
-    [`Книга (${h.spells.length})`, list(h.spells)],
+    ["Надето", chips(h.equipment.map(e => `<em>${esc(e.slot)}</em>${esc(e.name)}`), "art")],
+    ["Рюкзак", chips(h.backpack.map(esc), "art")],
+    [`Книга (${h.spells.length})`, chips(h.spells.map(esc), "spell")],
     ["Позиция", `${h.pos[0]}, ${h.pos[1]}`],
   ]) + `</div></details>`;
 }
 
 function townHtml(t) {
   const head = `${esc(t.name)} · ${esc(t.type)} · гильдия магов ${t.mage_guild} · построек: ${t.buildings.length}`;
+  const dw = t.buildings.filter(b => /dwelling/.test(b)), other = t.buildings.filter(b => !/dwelling/.test(b));
   return `<details><summary>${head}</summary><div>` + dl([
-    ["Постройки", list(t.buildings)],
+    ["Постройки", chips(other.map(esc))],
+    ["Жилища", chips(dw.map(b => esc(b.replace(" dwelling", ""))))],
     ["Гарнизон", armyChips(t.garrison)],
     ["Позиция", `${t.pos[0]}, ${t.pos[1]}`],
   ]) + `</div></details>`;
 }
 
-function playerHtml(p, heroesOk) {
+function playerHtml(p, heroesOk, prev) {
   const res = Object.keys(RES_LABEL).map(k => {
-    const inc = p.income[k];
-    return `<div>${RES_LABEL[k]}<b>${fmt(p.resources[k] ?? 0)}</b>${inc ? `<i>+${fmt(inc)}/день</i>` : ""}</div>`;
+    const inc = p.income[k], now = p.resources[k] ?? 0;
+    const dlt = prev ? now - (prev.resources[k] ?? 0) : 0;
+    const dtxt = k === "gold" && prev && dlt ? `<i class="delta ${dlt > 0 ? "up" : "down"}">${dlt > 0 ? "▲ +" : "▼ "}${fmt(dlt)} за день</i>` : "";
+    return `<div>${RES_LABEL[k]}<b>${fmt(now)}</b>${inc ? `<i>+${fmt(inc)}/день</i>` : ""}${dtxt}</div>`;
   }).join("");
   const parts = p.income_gold_parts, partsTxt = Object.keys(parts).length
     ? `<div class="note">Доход золота: ${[["gold_mines","шахты"],["gold_towns","города"],["gold_estates","Estates"]].filter(([k]) => parts[k]).map(([k, n]) => `${n} ${fmt(parts[k])}`).join(", ")}</div>` : "";
@@ -373,10 +401,11 @@ function playerHtml(p, heroesOk) {
 }
 
 function renderDay() {
-  const d = DATA.details[selDay];
+  const d = DATA.details[selDay], pd = selDay > 0 ? DATA.details[selDay - 1] : null;
+  const prevOf = c => pd ? pd.players.find(x => x.color === c) : null;
   $("dayLabel").textContent = `день ${d.day} (${d.label}) · ${selDay + 1} из ${DATA.details.length}`;
   const open = new Set([...document.querySelectorAll("#dayBody details[open] > summary")].map(e => e.textContent));
-  $("dayBody").innerHTML = `<div class="players">${d.players.map(p => playerHtml(p, d.heroes_available)).join("")}</div>`;
+  $("dayBody").innerHTML = `<div class="players">${d.players.map(p => playerHtml(p, d.heroes_available, prevOf(p.color))).join("")}</div>`;
   document.querySelectorAll("#dayBody details").forEach(e => { if (open.has(e.firstChild.textContent)) e.open = true; });
 }
 
@@ -435,9 +464,10 @@ function render(keepWeights = false) {
   const note = DATA.heroes_available === false
     ? `<div class="msg warn" style="grid-column:1/-1">Графики «Сила армии» и «Сумма уровней героев» скрыты: в этих сейвах (обычно .GM2 — игра с человеком) данные героев зашифрованы и пока не читаются. Армия в гарнизонах городов без героев дала бы ложную картину.</div>` : "";
   $("charts").innerHTML = note + shown.map(([k, t]) => `<div class="card"><h2>${t}</h2><div id="c_${k}" style="height:300px"></div></div>`).join("");
+  CHART_IDS = ["chartP", ...shown.map(([k]) => "c_" + k)];
   drawP();
-  initDay(!keepWeights);
   shown.forEach(([k]) => drawLine("c_" + k, k));
+  initDay(!keepWeights);
 }
 function slider(k, name, min, max, step) {
   return `<label>${name}<output>${W[k]}</output><input type="range" data-k="${k}" min="${min}" max="${max}" step="${step}" value="${W[k]}"></label>`;
@@ -468,17 +498,19 @@ function drawP() {
   }));
   const el = $("chartP");
   Plotly.react("chartP", traces, {...THEME, margin:{t:10,r:10,b:40,l:55}, yaxis:{...AX, range:[0,1], tickformat:".0%", title:"P(победа)"},
-    xaxis:{...AX, title:"День"}, hovermode:"x unified", shapes:[{type:"line",xref:"paper",x0:0,x1:1,y0:.5,y1:.5,line:{color:"#d9ae4c",dash:"dot",width:1}}]}, {displaylogo:false, responsive:true});
+    xaxis:{...AX, title:"День"}, hovermode:"x unified", shapes:shapesFor("chartP")}, {displaylogo:false, responsive:true});
   if (el.removeAllListeners) el.removeAllListeners("plotly_click");
-  el.on("plotly_click", ev => { const day = ev.points[0].x, i = DATA.details.findIndex(d => d.day === day); if (i >= 0) setDay(i); });
+  el.on("plotly_click", pickDay);
 }
 function drawLine(id, key) {
   const traces = Object.entries(byColor()).map(([c, rs]) => ({
     x: rs.map(r => r.day), y: rs.map(r => r[key]), name: c, mode: "lines", line: {color: COLORS[c], width:2.2},
     text: rs.map(r => r.label), hovertemplate: "%{text}: %{y:,.0f}<extra>" + c + "</extra>",
   }));
-  Plotly.newPlot(id, traces, {...THEME, margin:{t:10,r:10,b:40,l:55}, xaxis:{...AX, title:"День"}, yaxis:AX, hovermode:"x unified", showlegend:true,
+  Plotly.newPlot(id, traces, {...THEME, margin:{t:10,r:10,b:40,l:55}, xaxis:{...AX, title:"День"}, yaxis:AX, hovermode:"x unified", showlegend:true, shapes:shapesFor(id),
     legend:{orientation:"h",y:1.12}}, {displaylogo:false, responsive:true});
+  const el = $(id); if (el.removeAllListeners) el.removeAllListeners("plotly_click");
+  el.on("plotly_click", pickDay);
 }
 </script>
 </body>
