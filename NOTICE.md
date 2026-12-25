@@ -4,6 +4,8 @@
   [h3sed](https://github.com/suurjaak/h3sed) (MIT, Copyright 2020 Erki Suurjaak),
   as ported in [h3forge](https://github.com/WiverNz/h3forge). AI values are community
   figures and are unverified.
+- `src/h3analyzer/data/names.json`: artifact, spell and skill ids/names also derive from
+  [h3sed](https://github.com/suurjaak/h3sed) (MIT, Copyright 2020 Erki Suurjaak).
 - Save-format knowledge was gained by reverse engineering HotA 44/10 saves and from the
   public format notes of h3forge and h3-map-objects. No code from those projects is included.
 

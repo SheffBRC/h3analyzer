@@ -14,7 +14,8 @@ per-day timelines per player: gold, towns, heroes, army power, buildings.
 Drop a match folder, `.GM1…` files or a `.zip` onto the page (or pick them with the buttons).
 Files are analysed in memory and never stored. On loopback you can also type a local folder
 path. Charts: win-probability index (weights adjustable live), gold, income, mines, army, towns,
-hero levels.
+hero levels, and a per-day snapshot (resources, towns with buildings and garrisons, heroes with
+armies, skills, artifacts and spell books). Snapshot data for heroes is unavailable for `.GM2` saves.
 
 Live watching of a running game (checks once a minute, updates the charts when new saves appear):
 - local server: type the folder path and press "Следить за партией";

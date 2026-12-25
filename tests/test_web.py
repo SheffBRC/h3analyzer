@@ -178,3 +178,27 @@ def test_watch_sync_validation():
     assert c.post("/api/watch/sync", data={"manifest": "[]"}).status_code == 400
     assert c.post("/api/watch/sync", data={"manifest": '[{"name": 1}]'}).status_code == 400
     assert c.post("/api/watch/sync", data={"manifest": '[{"name":"a.txt","size":1,"mtime":1}]'}).status_code == 400
+
+
+def test_names_lookup_and_fallbacks():
+    from h3analyzer import names
+    assert names.artifact(7) == "Centaur's Axe" and names.artifact(1, 9) == "Spell Scroll: Town Portal"
+    assert names.spell_name(15) == "Magic Arrow" and names.skill(13) == "Estates"
+    assert names.artifact(9999) == "artifact #9999" and names.hero_class(99) == "class #99"
+    # Fortress levels are not consecutive creature ids; the eight classic towns map level -> creature
+    assert names.buildings(7, 1 << 32) == ["Serpent Fly dwelling"] and names.buildings(0, 1 << 30) == ["Pikeman dwelling"]
+    # only the highest mage guild / hall is listed
+    assert names.buildings(0, 0b11 | (1 << 10) | (1 << 12)) == ["Mage Guild 2", "City Hall"]
+
+
+@needs_saves
+def test_analysis_contains_day_details(client):
+    r = client.post("/api/analyze", files=_files(6)).json()
+    assert len(r["details"]) == r["meta"]["files"]
+    d = r["details"][-1]
+    assert {"day", "label", "heroes_available", "players"} <= d.keys()
+    p = d["players"][0]
+    assert set(p["resources"]) == {"wood", "mercury", "ore", "sulfur", "crystal", "gems", "gold"}
+    assert p["towns"] and "buildings" in p["towns"][0] and "garrison" in p["towns"][0]
+    h = p["heroes"][0]
+    assert h["level"] >= 1 and {"skills", "army", "equipment", "backpack", "spells"} <= h.keys()

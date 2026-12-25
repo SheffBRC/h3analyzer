@@ -7,6 +7,7 @@ from pathlib import Path
 
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 from starlette.concurrency import run_in_threadpool
+from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
@@ -29,6 +30,7 @@ def create_app(allow_local_path: bool | None = None) -> FastAPI:
     if allow_local_path is None:
         allow_local_path = os.environ.get("H3_ALLOW_LOCAL_PATH") == "1"
     app = FastAPI(title="h3analyzer", version="0.1.0")
+    app.add_middleware(GZipMiddleware, minimum_size=1000)  # day snapshots are verbose JSON
 
     @app.get("/api/health")
     def health() -> dict:

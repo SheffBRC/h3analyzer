@@ -13,6 +13,8 @@ import numpy as np
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from . import names
+
 PLAYER_COLORS = ("Red", "Blue", "Tan", "Green", "Orange", "Purple", "Teal", "Pink")
 PLAYER_SIZE = 149
 
@@ -75,6 +77,9 @@ class HeroRec:
     skills: dict[int, int]  # skill index -> mastery 1..3
     x: int
     y: int
+    equipment: dict[str, tuple[int, int]] = field(default_factory=dict)  # slot -> (artifact id, scroll spell)
+    backpack: list[tuple[int, int]] = field(default_factory=list)
+    spellbook: list[int] = field(default_factory=list)  # spell ids in the book
 
 
 @dataclass
@@ -200,14 +205,19 @@ def parse_hero(d: bytes, b: int) -> HeroRec | None:
     if d[b + 10] == 0xFF and d[b] == 0xFF:
         return None
     arts = []
-    for i in range(19):
-        a = struct.unpack_from("<i", d, b + 382 + 8 * i)[0]
+    equipment: dict[str, tuple[int, int]] = {}
+    for slot, off in names.SLOTS:
+        a, sp = struct.unpack_from("<ii", d, b + off)
         if a != -1:
             arts.append(a)
-    for i in range(64):
-        a = struct.unpack_from("<i", d, b + 534 + 8 * i)[0]
+            equipment[slot] = (a, sp)
+    backpack: list[tuple[int, int]] = []
+    for i in range(names.BACKPACK_SLOTS):
+        a, sp = struct.unpack_from("<ii", d, b + names.BACKPACK_OFFSET + 8 * i)
         if a != -1:
             arts.append(a)
+            backpack.append((a, sp))
+    spellbook = [i for i, v in enumerate(d[b + 242 : b + 312]) if v == 1]
     skills = {i: v for i, v in enumerate(d[b + 182 : b + 212]) if v}
     return HeroRec(
         hero_type=d[b + 10],
@@ -226,6 +236,9 @@ def parse_hero(d: bytes, b: int) -> HeroRec | None:
         skills=skills,
         x=d[b + 15],
         y=d[b + 16],
+        equipment=equipment,
+        backpack=backpack,
+        spellbook=spellbook,
     )
 
 
