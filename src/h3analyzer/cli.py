@@ -52,10 +52,11 @@ def validate(root: Path, labels: Path = Path("labels/outcomes.csv")) -> None:
 
 
 @app.command()
-def calibrate(root: Path, labels: Path = Path("labels/outcomes_mp.csv"), prior_strength: float = 16.0) -> None:
+def calibrate(root: Path, labels: Path = Path("labels/outcomes_mp.csv"), column: str = "winner", prior_strength: float = 16.0) -> None:
     """Check the index on two-player matches with known winners and fit weights (leave-one-match-out).
 
-    ``labels`` is a csv with columns ``folder`` (relative to ROOT), ``winner`` (Red/Blue). Folders may hold
+    ``labels`` is a csv with columns ``folder`` (relative to ROOT) and the winner (Red/Blue) in ``--column``
+    (empty cells are skipped). Folders may hold
     .GM1 or .GM2 saves. The fit is pulled towards the current weights so a handful of matches cannot overfit.
     """
     import pandas as pd
@@ -66,11 +67,14 @@ def calibrate(root: Path, labels: Path = Path("labels/outcomes_mp.csv"), prior_s
     lab = pd.read_csv(labels)
     frames: dict[str, pd.DataFrame] = {}
     for r in lab.itertuples():
+        if not isinstance(getattr(r, column), str):
+            continue
         d = root / r.folder
         files = [(f.name, f.read_bytes()) for f in sorted(d.iterdir()) if f.is_file() and f.suffix.lower().startswith(".gm")]
         if files:
             frames[r.folder] = pd.DataFrame(service.analyze(files)["rows"])
-    ms = c.to_matches(frames, dict(zip(lab.folder, lab.winner)))
+    wins = {f: w for f, w in zip(lab.folder, lab[column]) if isinstance(w, str) and w in ("Red", "Blue")}
+    ms = c.to_matches(frames, wins)
     typer.echo(f"{len(ms)} usable matches ({sum(m.y for m in ms)} won by Red)")
     for name, fn in (("current weights", c.predict_with_weights(advantage.Weights())),
                      ("fitted (prior)", c.predict_fitted(prior_strength, use_prior=True)),

@@ -1,7 +1,11 @@
-folder,winner,confidence,note
-t_player/2026.04.01 21;41 JO-com-3.1,Blue,provisional,"towns at last save: Red 3 Blue 8; REPLACE with the real result"
-t_player/2026.04.08 20;17 JO-com-3.1,Blue,provisional,"towns at last save: Red 3 Blue 8; REPLACE with the real result"
-t_player/2026.04.16 20;26 JO-com-3.1,Blue,provisional,"towns at last save: Red 3 Blue 7; REPLACE with the real result"
-t_player/2026.09.18 21;43 JO-com-3.1,Red,provisional,"towns at last save: Red 6 Blue 4; REPLACE with the real result"
-t_player/2026.10.10 22;03 JO-com-3.1,Red,provisional,"towns at last save: Red 6 Blue 4; REPLACE with the real result"
-t_player/2026.10.29 20;54 JO-com-3.1,Red,provisional,"towns at last save: Red 11 Blue 3; REPLACE with the real result"
+folder,winner,winner_final_battle,confidence,note
+t_player/2026.02.21 15;49 JO-com-3.1,,Red,provisional,"towns R4/B3; main hero army R35,691/B17,017 at the last save; REPLACE with the real result"
+t_player/2026.03.28 17;58 JO-com-3.1,,Blue,provisional,"towns R5/B4; main hero army R72,326/B115,511 at the last save; REPLACE with the real result"
+t_player/2026.03.31 21;08 JO-com-3.1,,Blue,provisional,"towns R7/B8; main hero army R2,660/B871,179 at the last save; REPLACE with the real result"
+t_player/2026.04.01 21;41 JO-com-3.1,Blue,Blue,provisional,"towns R3/B8; main hero army R49,034/B149,470 at the last save; REPLACE with the real result"
+t_player/2026.04.08 20;17 JO-com-3.1,Blue,,provisional,"towns R3/B8; main hero army R5,019/B4,500 at the last save; REPLACE with the real result"
+t_player/2026.04.16 20;26 JO-com-3.1,Blue,Red,provisional,"towns R3/B7; main hero army R231,293/B7,115 at the last save; REPLACE with the real result"
+t_player/2026.09.18 21;43 JO-com-3.1,Red,,provisional,"towns R6/B4; main hero army R333,326/B228,152 at the last save; REPLACE with the real result"
+t_player/2026.10.10 22;03 JO-com-3.1,Red,Red,provisional,"towns R6/B4; main hero army R147,710/B87,760 at the last save; REPLACE with the real result"
+t_player/2026.10.29 18;41 JO-com-3.1,,Red,provisional,"towns R8/B7; main hero army R90,844/B2,387 at the last save; REPLACE with the real result"
+t_player/2026.10.29 20;54 JO-com-3.1,Red,Blue,provisional,"towns R11/B3; main hero army R8,776/B426,891 at the last save; REPLACE with the real result"
