@@ -342,6 +342,7 @@ def parse(raw: bytes) -> SaveData:
         towns_end = max(h0, min(len(d), p + 120_000))
     except SaveFormatError:
         # economy, towns and mines are still readable; heroes/army are not
+        heroes = []  # a rejected table is garbage: never let it leak into army/income
         warnings.append("массив героев не найден: армия и уровни героев недоступны")
         towns_end = min(len(d), p + 120_000)
     towns = find_towns(d, p + PLAYER_SIZE * 8, towns_end)

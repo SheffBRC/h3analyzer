@@ -116,6 +116,7 @@ def analyze(uploads: list[tuple[str, bytes]]) -> dict:
         "rows": df[cols].to_dict("records"),
         "warnings": warnings,
         "weights": weights,
+        "heroes_available": not no_heroes,
     }
 
 

@@ -162,9 +162,13 @@ function render() {
     + slider("sharpness", "Резкость", 1, 15, 0.5);
   document.querySelectorAll("#weights input").forEach(i => i.oninput = () => { W[i.dataset.k] = +i.value; i.nextElementSibling.value = i.value; drawP(); });
 
-  $("charts").innerHTML = METRICS.map(([k, t]) => `<div class="card"><h2>${t}</h2><div id="c_${k}" style="height:300px"></div></div>`).join("");
+  const HERO_ONLY = ["army_power", "hero_levels"];
+  const shown = DATA.heroes_available === false ? METRICS.filter(([k]) => !HERO_ONLY.includes(k)) : METRICS;
+  const note = DATA.heroes_available === false
+    ? `<div class="msg warn" style="grid-column:1/-1">Графики «Сила армии» и «Сумма уровней героев» скрыты: в этих сейвах (обычно .GM2 — игра с человеком) данные героев зашифрованы и пока не читаются. Армия в гарнизонах городов без героев дала бы ложную картину.</div>` : "";
+  $("charts").innerHTML = note + shown.map(([k, t]) => `<div class="card"><h2>${t}</h2><div id="c_${k}" style="height:300px"></div></div>`).join("");
   drawP();
-  METRICS.forEach(([k]) => drawLine("c_" + k, k));
+  shown.forEach(([k]) => drawLine("c_" + k, k));
 }
 function slider(k, name, min, max, step) {
   return `<label>${name}<output>${W[k]}</output><input type="range" data-k="${k}" min="${min}" max="${max}" step="${step}" value="${W[k]}"></label>`;

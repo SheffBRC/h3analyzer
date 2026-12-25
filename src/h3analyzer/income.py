@@ -39,8 +39,7 @@ def daily_income(data: SaveData) -> dict[int, dict[str, int]]:
             out[t.owner]["gold"] += g
             out[t.owner]["gold_towns"] += g
     for h in data.heroes:
-        if h.owner < 8 and (lvl := h.skills.get(ESTATES_SKILL)):
-            g = ESTATES_GOLD[lvl]
+        if h.owner < 8 and (g := ESTATES_GOLD.get(h.skills.get(ESTATES_SKILL, 0), 0)):
             out[h.owner]["gold"] += g
             out[h.owner]["gold_estates"] += g
     return {k: dict(v) for k, v in out.items()}
