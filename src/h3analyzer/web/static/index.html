@@ -209,6 +209,7 @@
       <div id="mapBox">
         <div class="maptools"><div class="maplegend" id="mapLegend"></div><div id="mapLevels" class="row"></div></div>
         <div id="mapLayers" class="layers"></div>
+        <div id="mapRoutes" class="layers" style="align-items:center"></div>
         <div id="mapChart" style="height:600px"></div>
         <div class="note" id="mapNote"></div>
       </div>
@@ -460,7 +461,7 @@ $("dayPrev").onclick = () => setDay(selDay - 1);
 $("dayNext").onclick = () => setDay(selDay + 1);
 
 // ---- chronicle ----------------------------------------------------------------------------------
-const EV_ICON = {town:"♜", hero:"♞", hero_lost:"✝", level:"▲", artifact:"◈", mine:"◉", army:"⚔︎", elim:"☠︎", gold:"●"};
+const EV_ICON = {town:"♜", hero:"♞", hero_lost:"✝", level:"▲", artifact:"◈", mine:"◉", army:"⚔︎", elim:"☠︎", gold:"●", guard:"⚔︎", pickup:"◈", loot:"●", clear:"⚑"};
 function renderChronicle() {
   const minor = $("evMinor").checked, who = $("evPlayer").value;
   const evs = (DATA.events || []).filter(e => (minor || e.importance >= 1) && (!who || e.player === who));
@@ -504,7 +505,9 @@ function terrainLevel(lv) {
   return TERR[lv];
 }
 const alive = o => o[5] == null || selDay < o[5];
-const mapLayers = {terrain:true, roads:true, obstacles:true, monster:true, artifact:true, dwelling:true, bank:true, other:true, resource:false, treasure:false};
+let routeMode = "trail";
+const ROUTE_MODES = [["off", "Выкл"], ["day", "День"], ["trail", "6 дней"], ["all", "Вся партия"]];
+const mapLayers = {regions:false, terrain:true, roads:true, obstacles:true, monster:true, artifact:true, dwelling:true, bank:true, other:true, resource:false, treasure:false};
 let OBST = null;
 function obstacleGrid(lv) {
   const mo = DATA.map_objects; if (!mo || !mo.obstacles[lv]) return null;
@@ -540,13 +543,23 @@ function drawMap() {
       colorscale: tinted ? [[0,"rgba(0,0,0,0)"],[.2,"rgba(12,20,8,.18)"],[1,"rgba(8,12,4,.72)"]]
                          : [[0,"rgba(0,0,0,0)"],[.12,"rgba(74,58,34,.30)"],[.45,"rgba(104,92,52,.62)"],[1,"rgba(158,146,86,.90)"]]});
   }
-  // short trails: where each hero stood during the previous days
-  if (d.heroes_available) {
-    const lo = Math.max(0, selDay - 6);
-    heroes.forEach(h => {
-      const pts = [];
-      for (let i = lo; i <= selDay; i++) { const p = DATA.details[i].map.heroes.find(x => x.name === h.name && x.owner === h.owner && x.z === lv); if (p) pts.push(p); }
-      if (pts.length > 1) traces.push({x: pts.map(p => p.x), y: pts.map(p => p.y), mode:"lines", line:{color:col(h.owner), width:1.5, dash:"dot"}, opacity:.6, hoverinfo:"skip", showlegend:false});
+  // hero routes: where each hero stood on the saves of the chosen period (straight lines between saves)
+  const routeTraces = [];
+  if (d.heroes_available && routeMode !== "off") {
+    const lo = routeMode === "day" ? Math.max(0, selDay - 1) : routeMode === "trail" ? Math.max(0, selDay - 6) : 0;
+    const byHero = new Map();
+    for (let i = lo; i <= selDay; i++) DATA.details[i].map.heroes.forEach(h => {
+      if (h.z !== lv) return;
+      const k = h.owner + "|" + h.name; (byHero.get(k) || byHero.set(k, []).get(k)).push({...h, day: DATA.details[i].day});
+    });
+    byHero.forEach(pts => {
+      if (pts.length < 2) return;
+      const c = col(pts[0].owner);
+      routeTraces.push({x: pts.map(p => p.x), y: pts.map(p => p.y), mode:"lines", line:{color:c, width:1.6, dash: routeMode === "all" ? "solid" : "dot"}, opacity:.75,
+        hoverinfo:"skip", showlegend:false});
+      routeTraces.push({x: pts.map(p => p.x), y: pts.map(p => p.y), mode:"markers", showlegend:false,
+        marker:{symbol:"arrow", angleref:"previous", size:9, color:c, line:{color:"#000", width:.8}},
+        text: pts.map(p => `${esc(p.name)} · день ${p.day} · (${p.x}, ${p.y})`), hovertemplate:"%{text}<extra>маршрут</extra>"});
     });
   }
   if (mo) for (const [kind, st] of Object.entries(LAYER_STYLE)) {
@@ -555,11 +568,20 @@ function drawMap() {
     if (!pts.length) continue;
     traces.push({x: pts.map(o => o[0]), y: pts.map(o => o[1]), mode:"markers", showlegend:false, name:st.name,
       marker:{symbol:st.sym, size:st.size, color:st.color, line:{color:"#000", width:.8}, opacity:.92},
-      text: pts.map(o => esc(o[4])), hovertemplate:"%{text}<extra>" + st.name + "</extra>"});
+      text: pts.map(o => esc(o[4]) + (mo.regions[o[6]] ? `<br>район ${esc(mo.regions[o[6]].name)}` : "")), hovertemplate:"%{text}<extra>" + st.name + "</extra>"});
   }
   traces.push({x: mines.map(o => o.x), y: mines.map(o => o.y), mode:"markers", name:"шахты", showlegend:false,
     marker:{symbol:"circle", size:7, color: mines.map(o => col(o.owner)), line:{color:"#000", width:1}, opacity:.9},
     text: mines.map(o => `Шахта: ${RES_LABEL[o.kind] || o.kind}<br>${own(o.owner)}`), hovertemplate:"%{text}<extra></extra>"});
+  traces.push(...routeTraces);
+  if (mo && mapLayers.regions) {
+    const reg = mo.regions.map((r, i) => ({...r, total: 0, done: 0}));
+    mo.objects.forEach(o => { if (o[3] === "monster" && reg[o[6]]) { reg[o[6]].total++; if (o[5] != null && o[5] <= selDay) reg[o[6]].done++; } });
+    const rs = reg.filter(r => r.z === lv && r.total > 0);
+    traces.push({x: rs.map(r => r.x), y: rs.map(r => r.y), mode:"text", showlegend:false, textposition:"bottom center",
+      text: rs.map(r => `${esc(r.name)}<br>${r.done}/${r.total}`), textfont:{color:"#f3d98a", size:11, family:"Cinzel, Georgia, serif"},
+      hovertext: rs.map(r => `Район ${esc(r.name)}: охран зачищено ${r.done} из ${r.total}`), hoverinfo:"text"});
+  }
   traces.push({x: towns.map(o => o.x), y: towns.map(o => o.y), mode:"markers", name:"города", showlegend:false,
     marker:{symbol:"square", size:15, color: towns.map(o => o.owner ? col(o.owner) : "rgba(0,0,0,0)"), line:{color: towns.map(o => o.owner ? "#f3d98a" : "#8d8f96"), width:2}},
     text: towns.map(o => `${esc(o.name)}<br>${esc(o.type)}<br>${own(o.owner)}`), hovertemplate:"%{text}<extra></extra>"});
@@ -581,11 +603,14 @@ function drawMap() {
     $("mapLayers").innerHTML = (tl ? `<button data-layer="terrain" class="${mapLayers.terrain ? "on" : ""}"><i style="color:#4f8a3a">▇</i>Рельеф</button>`
         + `<button data-layer="roads" class="${mapLayers.roads ? "on" : ""}"><i style="color:#d7c396">═</i>Дороги и реки</button>` : "")
       + `<button data-layer="obstacles" class="${mapLayers.obstacles ? "on" : ""}"><i style="color:#9e9256">▒</i>Препятствия</button>`
+      + `<button data-layer="regions" class="${mapLayers.regions ? "on" : ""}"><i style="color:#f3d98a">▣</i>Районы</button>`
       + Object.entries(LAYER_STYLE).map(([k, st]) => `<button data-layer="${k}" class="${mapLayers[k] ? "on" : ""}"><i style="color:${st.color}">${st.glyph}</i>${st.name} (${cnt(k)})</button>`).join("");
   } else $("mapLayers").innerHTML = "";
-  $("mapNote").textContent = (mo ? mo.note + " " : "") + (d.heroes_available ? "Пунктир — путь героя за последние дни. Колесо — масштаб, перетаскивание — сдвиг."
+  $("mapRoutes").innerHTML = d.heroes_available ? `<span class="note" style="margin-right:6px">Маршруты героев:</span>` + ROUTE_MODES.map(([k, n]) => `<button data-route="${k}" class="${routeMode === k ? "on" : ""}">${n}</button>`).join("") : "";
+  $("mapNote").textContent = (mo ? mo.note + " " : "") + (d.heroes_available ? "Стрелки — положения героя на сохранениях (прямые линии между ними, не реальный путь). Колесо — масштаб, перетаскивание — сдвиг."
     : "Позиции героев в этом сейве прочитать не удалось (неподдерживаемая версия). Города и шахты показаны.");
 }
+$("mapRoutes").addEventListener("click", e => { const b = e.target.closest("button[data-route]"); if (b) { routeMode = b.dataset.route; drawMap(); } });
 $("mapLayers").addEventListener("click", e => { const b = e.target.closest("button[data-layer]"); if (b) { mapLayers[b.dataset.layer] = !mapLayers[b.dataset.layer]; drawMap(); } });
 $("mapLevels").addEventListener("click", e => { const b = e.target.closest("button[data-lv]"); if (b) { mapLevel = +b.dataset.lv; drawMap(); } });
 

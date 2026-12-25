@@ -99,6 +99,20 @@ def build(saves: list[SaveData]) -> dict | None:
             for k in pres:
                 last_seen[k] = i
     n = len(saves)
+    # a "region" is the area around the nearest town (any owner) on the same level of the map
+    towns = [(t.x, t.y, t.z, t.name) for t in first.towns]
+    regions = [{"name": f"«{t[3]}»", "x": t[0], "y": t[1], "z": t[2]} for t in towns]
+
+    def region_of(o: MapObject) -> int:
+        best, idx = None, -1
+        for i, (tx, ty, tz, _) in enumerate(towns):
+            if tz != o.z:
+                continue
+            dist = (tx - o.x) ** 2 + (ty - o.y) ** 2
+            if best is None or dist < best:
+                best, idx = dist, i
+        return idx
+
     out: list[list] = []
     grids = {z: np.zeros((size, size), np.int16) for z in sorted({o.z for o in objs})}
     for idx, o in enumerate(objs):
@@ -109,13 +123,13 @@ def build(saves: list[SaveData]) -> dict | None:
             continue
         seen = last_seen.get(idx)
         until = seen + 1 if seen is not None and seen < n - 1 and any(p is not None for p in sets) else None
-        out.append([o.x, o.y, o.z, r[0], r[1], until])
+        out.append([o.x, o.y, o.z, r[0], r[1], until, region_of(o)])
     obstacles = {}
     for z, grid in grids.items():
         pad = np.pad(grid, 1)  # 3x3 box sum: clumps of mountains and forests read as impassable massifs
         blur = sum(pad[dy : dy + size, dx : dx + size] for dy in range(3) for dx in range(3))
         obstacles[str(z)] = ["".join(str(v) for v in row) for row in np.clip(blur, 0, 9)]
-    result = {"size": size, "objects": out, "obstacles": obstacles, "kinds": KIND_LABEL, "terrain": None,
+    result = {"size": size, "objects": out, "obstacles": obstacles, "kinds": KIND_LABEL, "terrain": None, "regions": regions,
               "note": "Охраны, ресурсы и артефакты пропадают с карты, когда их уничтожают или подбирают."}
     tm = next((s.tilemap for s in saves if s.tilemap), None)
     if tm is None:
@@ -134,52 +148,83 @@ def build(saves: list[SaveData]) -> dict | None:
 
 
 def object_events(parsed: list, catalogue: dict | None) -> list[dict]:
-    """Chronicle entries for guards defeated and items picked up, attributed to the nearest hero."""
+    """Chronicle entries for defeated guards, picked-up items and cleared regions.
+
+    The player is the owner of the nearest hero (within 6 tiles, on that or the previous save).
+    """
     if not catalogue:
         return []
-    first = next((d for _, d in parsed if d.objects), None)
-    if first is None:
-        return []
+    regions = catalogue.get("regions", [])
+    name_of = lambda r: regions[r]["name"] if 0 <= r < len(regions) else None  # noqa: E731
     out: list[dict] = []
-    objs = [o for o in first.objects if classify(o) and o.cls not in SKIP]
-    cat = {(o.x, o.y, o.z): None for o in objs}
-    by_pos: dict[int, list[tuple]] = {}
+    by_day: dict[int, list[list]] = {}
     for item in catalogue["objects"]:
         if item[5] is not None:
-            by_pos.setdefault(item[5], []).append(item)
-    for j, items in sorted(by_pos.items()):
+            by_day.setdefault(item[5], []).append(item)
+    credit: dict[int, str | None] = {}  # id(item) -> player colour, for region leaders
+    for j, items in sorted(by_day.items()):
         ref, data = parsed[j]
         heroes = [h for h in data.heroes if h.owner < 8 and h.on_map and h.x >= 0] if not data.warnings else []
-        prev_heroes = [h for h in parsed[j - 1][1].heroes if h.owner < 8 and h.on_map and h.x >= 0] if j > 0 and not parsed[j - 1][1].warnings else []
+        prev_heroes = ([h for h in parsed[j - 1][1].heroes if h.owner < 8 and h.on_map and h.x >= 0]
+                       if j > 0 and not parsed[j - 1][1].warnings else [])
 
         def who(x: int, y: int, z: int) -> str | None:
             best = None
             for h in heroes + prev_heroes:
-                if h.z != z:
-                    continue
-                dist = max(abs(h.x - x), abs(h.y - y))
-                if dist <= 6 and (best is None or dist < best[0]):
-                    best = (dist, h.owner)
+                if h.z == z:
+                    dist = max(abs(h.x - x), abs(h.y - y))
+                    if dist <= 6 and (best is None or dist < best[0]):
+                        best = (dist, h.owner)
             return PLAYER_COLORS[best[1]] if best else None
 
-        groups: dict[tuple[str | None, str], list[str]] = {}
-        for x, y, z, kind, label, _ in items:
-            who_ = who(x, y, z)
+        groups: dict[tuple, list[str]] = {}
+        for item in items:
+            x, y, z, kind, label, _, reg = item
+            w = who(x, y, z)
+            credit[id(item)] = w
+            where = f" в районе {name_of(reg)}" if name_of(reg) else ""
             if kind == "artifact":
-                out.append({"day": ref.day_index, "label": ref.label, "player": who_ or "", "kind": "pickup", "importance": 1,
-                            "text": f"{who_ or 'Кто-то'} подобрал артефакт: {label}"})
+                out.append({"day": ref.day_index, "label": ref.label, "player": w or "", "kind": "pickup", "importance": 1,
+                            "text": f"{w or 'Кто-то'} подобрал артефакт «{label}»{where}"})
             elif kind == "monster":
-                groups.setdefault((who_, "guard"), []).append(label.replace("Охрана: ", ""))
+                groups.setdefault((w, "guard", reg), []).append(label.replace("Охрана: ", ""))
             elif kind in ("resource", "treasure"):
-                groups.setdefault((who_, "loot"), []).append(label)
-        for (who_, kind), labels in groups.items():
+                groups.setdefault((w, "loot", reg), []).append(label)
+        for (w, kind, reg), labels in groups.items():
             cnt = collections.Counter(labels)
             text = ", ".join(f"{k} ×{v}" if v > 1 else k for k, v in cnt.most_common(6))
-            more = f" и ещё {len(labels) - sum(list(cnt.values())[:6])}" if len(cnt) > 6 else ""
-            if kind == "guard":
-                out.append({"day": ref.day_index, "label": ref.label, "player": who_ or "", "kind": "guard", "importance": 0,
-                            "text": f"{who_ or 'Кто-то'} победил охрану: {text}{more}"})
-            else:
-                out.append({"day": ref.day_index, "label": ref.label, "player": who_ or "", "kind": "loot", "importance": 0,
-                            "text": f"{who_ or 'Кто-то'} собрал: {text}{more}"})
+            more = f" и ещё {len(labels) - sum(v for _, v in cnt.most_common(6))}" if len(cnt) > 6 else ""
+            where = f" в районе {name_of(reg)}" if name_of(reg) else ""
+            verb = "победил охрану" if kind == "guard" else "собрал"
+            out.append({"day": ref.day_index, "label": ref.label, "player": w or "", "kind": kind, "importance": 0,
+                        "text": f"{w or 'Кто-то'} {verb}{where}: {text}{more}"})
+    out += _clearing_events(parsed, catalogue, credit)
+    return out
+
+
+def _clearing_events(parsed: list, catalogue: dict, credit: dict) -> list[dict]:
+    """Milestones for regions whose guards are being cleared (half, and everything)."""
+    regions = catalogue.get("regions", [])
+    guards: dict[int, list[list]] = collections.defaultdict(list)
+    for item in catalogue["objects"]:
+        if item[3] == "monster" and item[6] >= 0:
+            guards[item[6]].append(item)
+    out = []
+    for reg, items in guards.items():
+        total = len(items)
+        if total < 3:
+            continue
+        gone = sorted(i[5] for i in items if i[5] is not None)
+        leaders = collections.Counter(credit.get(id(i)) for i in items if credit.get(id(i)))
+        leader = leaders.most_common(1)[0][0] if leaders else ""
+        name = regions[reg]["name"]
+        half = -(-total // 2)
+        if len(gone) >= half and half < total:
+            ref = parsed[gone[half - 1]][0]
+            out.append({"day": ref.day_index, "label": ref.label, "player": leader, "kind": "clear", "importance": 0,
+                        "text": f"Район {name}: зачищена половина охран ({half} из {total})" + (f", больше всех — {leader}" if leader else "")})
+        if len(gone) == total:
+            ref = parsed[gone[-1]][0]
+            out.append({"day": ref.day_index, "label": ref.label, "player": leader, "kind": "clear", "importance": 1,
+                        "text": (f"{leader} зачистил район {name} (все {total} охран)" if leader else f"Район {name} зачищен (все {total} охран)")})
     return out

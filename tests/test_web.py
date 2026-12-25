@@ -289,3 +289,12 @@ def test_map_catalogue_has_terrain_and_object_lifetimes(client):
     assert len(rows) == mo["terrain"]["size"] and all(len(x) == len(rows) for x in rows)
     assert any(o[5] is not None for o in mo["objects"])  # something was defeated or picked up within 8 days
     assert any(e["kind"] in ("guard", "pickup", "loot") for e in r["events"])
+
+
+@needs_saves
+def test_regions_and_clearing_events(client):
+    r = client.post("/api/analyze", files=_files(8)).json()
+    mo = r["map_objects"]
+    assert mo["regions"] and all(0 <= o[6] < len(mo["regions"]) for o in mo["objects"] if o[6] >= 0)
+    guard_texts = [e["text"] for e in r["events"] if e["kind"] == "guard"]
+    assert guard_texts and any("в районе" in t for t in guard_texts)
