@@ -17,11 +17,16 @@ def timeline(t: Tables) -> pd.DataFrame:
     st = t.stacks.copy()
     st["power"] = st["creature_id"].map(creatures.ai_value) * st["count"]
     army = st.groupby(["day", "player"], as_index=False).agg(army_power=("power", "sum"), creatures=("count", "sum"))
-    heroes = t.heroes.groupby(["day", "player"], as_index=False).agg(hero_levels=("level", "sum"), artifacts=("artifacts", "sum"))
+    # strongest hero = the one with the highest level (ties: most artifacts); extras are summed separately
+    ranked = t.heroes.sort_values(["day", "player", "level", "artifacts"])
+    heroes = ranked.groupby(["day", "player"], as_index=False).agg(
+        hero_levels=("level", "sum"), artifacts=("artifacts", "sum"),
+        top_hero_level=("level", "last"), top_hero_artifacts=("artifacts", "last"))
     towns = t.towns.groupby(["day", "player"], as_index=False).agg(buildings=("buildings", "sum"))
     df = t.players.merge(army, how="left", on=["day", "player"]).merge(heroes, how="left", on=["day", "player"]).merge(towns, how="left", on=["day", "player"])
-    df = df.fillna({"army_power": 0, "creatures": 0, "hero_levels": 0, "artifacts": 0, "buildings": 0})
-    num = ["army_power", "creatures", "hero_levels", "artifacts", "buildings"]
+    df = df.fillna({"army_power": 0, "creatures": 0, "hero_levels": 0, "artifacts": 0, "buildings": 0,
+                   "top_hero_level": 0, "top_hero_artifacts": 0})
+    num = ["army_power", "creatures", "hero_levels", "artifacts", "buildings", "top_hero_level", "top_hero_artifacts"]
     df[num] = df[num].astype(float)  # empty source tables would otherwise leave object dtype
     return df
 
