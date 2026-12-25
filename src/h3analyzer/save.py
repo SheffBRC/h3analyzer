@@ -13,7 +13,7 @@ import numpy as np
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from . import names
+from . import gm2, names
 
 PLAYER_COLORS = ("Red", "Blue", "Tan", "Green", "Orange", "Purple", "Teal", "Pink")
 PLAYER_SIZE = 149
@@ -358,6 +358,7 @@ def parse(raw: bytes) -> SaveData:
             h = parse_hero(d, h0 + stride * t)
             if h is not None and h.owner != NO_OWNER:
                 heroes.append(h)
+        _check_heroes(heroes)
         # cross-check with each player's own hero counter: a wrong table would not agree
         for pl in players:
             if abs(sum(h.owner == pl.color for h in heroes) - pl.hero_count) > 1:
@@ -366,13 +367,40 @@ def parse(raw: bytes) -> SaveData:
             raise SaveFormatError("no owned heroes found although players have heroes")
         towns_end = max(h0, min(len(d), p + 120_000))
     except SaveFormatError:
-        # economy, towns and mines are still readable; heroes/army are not
         heroes = []  # a rejected table is garbage: never let it leak into army/income
-        warnings.append("массив героев не найден: армия и уровни героев недоступны")
-        towns_end = min(len(d), p + 120_000)
+        try:
+            heroes, towns_end = _gm2_heroes(d, p, players)  # multiplayer saves mask their hero array
+        except (gm2.Gm2Error, SaveFormatError, struct.error, IndexError, ValueError):
+            # economy, towns and mines are still readable; heroes/army are not
+            heroes = []
+            warnings.append("массив героев не найден: армия и уровни героев недоступны")
+            towns_end = min(len(d), p + 120_000)
     towns = find_towns(d, p + PLAYER_SIZE * 8, towns_end)
     mines = find_mines(d, p)
     return SaveData(major, minor, names[3] if len(names) > 3 else "", players, heroes, towns, mines, warnings)
+
+
+def _check_heroes(heroes: list[HeroRec]) -> None:
+    """Reject a hero table that produced garbage (names with control bytes, absurd level/experience)."""
+    for h in heroes:
+        if not (1 <= h.level <= 80) or h.experience > 400_000_000 or any(ord(c) < 32 for c in h.name):
+            raise SaveFormatError("hero table holds implausible heroes")
+
+
+def _gm2_heroes(d: bytes, p: int, players: list[PlayerRec]) -> tuple[list[HeroRec], int]:
+    """Heroes of a multiplayer save (masked hero array, see gm2.py)."""
+    _, b0, k8 = gm2.locate(d, p + PLAYER_SIZE * 8, min(len(d), p + 120_000), _plausible_name)
+    region = gm2.decode_array(d, b0, k8)
+    heroes = []
+    for i in range(gm2.N_HEROES):
+        h = parse_hero(region, gm2.STRIDE * (i + 1))
+        if h is not None and h.owner < 8:
+            heroes.append(h)
+    _check_heroes(heroes)
+    for pl in players:
+        if abs(sum(h.owner == pl.color for h in heroes) - pl.hero_count) > 1:
+            raise SaveFormatError("decoded heroes disagree with player hero counters")
+    return heroes, b0
 
 
 def _ascii_runs(b: bytes) -> list[str]:

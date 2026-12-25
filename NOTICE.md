@@ -9,5 +9,8 @@
 - Save-format knowledge was gained by reverse engineering HotA 44/10 saves and from the
   public format notes of h3forge and h3-map-objects. No code from those projects is included.
 
+- `src/h3analyzer/gm2.py` documents the masking of the hero array in multiplayer saves; it was derived
+  by analysing saves of 27 games and contains no game data (only a key layout table).
+
 Heroes of Might and Magic III and Horn of the Abyss are trademarks of their respective owners.
 This project contains no game assets and no savegames.

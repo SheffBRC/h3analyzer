@@ -101,11 +101,34 @@ def test_hotseat_gm2_with_prefix_parses(client):
 
 
 @needs_hotseat
-def test_hotseat_without_heroes_degrades_gracefully(client):
-    r = _upload_folder(client, "2026.09.18 21;43 JO-com-3.1")
+def test_hotseat_heroes_are_decoded(client):
+    """Multiplayer saves mask the hero array; it is recovered from the file itself (see gm2.py)."""
+    r = _upload_folder(client, "2026.09.18 21;43 JO-com-3.1", n=12)
     assert r.status_code == 200, r.text
     j = r.json()
-    assert any("массив героев" in w for w in j["warnings"])
+    assert not any("массив героев" in w for w in j["warnings"]) and j["heroes_available"]
+    assert j["weights"]["army"] > 0 and j["weights"]["heroes"] > 0
+    last = j["details"][-1]["players"]
+    assert all(p["heroes"] for p in last)
+    h = last[0]["heroes"][0]
+    assert h["name"] and h["level"] >= 1 and h["army"] and h["skills"] and h["equipment"]
+    exps = [p["heroes"][0]["exp"] for d in j["details"] for p in d["players"][:1] if p["heroes"]]
+    assert exps == sorted(exps)  # experience only grows over the match
+
+
+def test_hotseat_key_layout_and_level_table():
+    from h3analyzer import gm2
+    assert len(gm2._IDX) == 1160 and 0 <= gm2._IDX.max() <= 7
+    assert [gm2.level_for_exp(e) for e in (0, 999, 1090, 1101, 2000, 20600, 24320, 409821)] == [1, 1, 1, 2, 3, 12, 13, 28]
+
+
+@pytest.mark.skipif(not (HOTSEAT / "2025.09.19 20;21 JO Community 2.1").is_dir(), reason="44.9 sample not available")
+def test_unreadable_heroes_degrade_gracefully(client):
+    """Older (44.9) multiplayer saves use another layout: economy stays, heroes are reported unavailable."""
+    r = _upload_folder(client, "2025.09.19 20;21 JO Community 2.1")
+    assert r.status_code == 200, r.text
+    j = r.json()
+    assert any("массив героев" in w for w in j["warnings"]) and not j["heroes_available"]
     assert max(x["income_gold"] for x in j["rows"]) > 0  # economy is still analysed
     assert j["weights"]["army"] == 0 and j["weights"]["heroes"] == 0  # no data -> no weight
 

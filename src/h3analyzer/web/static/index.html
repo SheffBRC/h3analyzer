@@ -424,7 +424,7 @@ function playerHtml(p, heroesOk, prev) {
     ? `<div class="note">Доход золота: ${[["gold_mines","шахты"],["gold_towns","города"],["gold_estates","Estates"]].filter(([k]) => parts[k]).map(([k, n]) => `${n} ${fmt(parts[k])}`).join(", ")}</div>` : "";
   const heroes = heroesOk
     ? (p.heroes.length ? p.heroes.map((h, i) => heroHtml(h, i === 0)).join("") : `<span class="note">героев нет</span>`)
-    : `<span class="note">данные героев в этом сейве не читаются (формат .GM2)</span>`;
+    : `<span class="note">данные героев в этом сейве прочитать не удалось (неподдерживаемая версия сохранения)</span>`;
   return `<div class="pcard" style="--pc:${COLORS[p.color] || "#999"}"><h3><span class="dot" style="background:${COLORS[p.color] || "#999"}"></span>${esc(p.color)}</h3>
     <div class="res">${res}</div>${partsTxt}
     <div class="note">Шахт: ${p.mines} · Городов: ${p.towns.length} · Героев: ${heroesOk ? p.heroes.length : p.hero_count}</div>
@@ -519,7 +519,7 @@ function drawMap() {
     + `<span><b style="background:transparent;border-color:#8d8f96"></b>нейтральные</span><span>■ город · ◆ герой · ● шахта</span>`;
   $("mapLevels").innerHTML = B.ug ? ["Поверхность", "Подземелье"].map((n, i) => `<button data-lv="${i}" class="${i === lv ? "on" : ""}">${n}</button>`).join("") : "";
   $("mapNote").textContent = d.heroes_available ? "Пунктир — путь героя за последние дни. Колесо — масштаб, перетаскивание — сдвиг."
-    : "Позиции героев недоступны в этом сейве (формат .GM2). Города и шахты показаны.";
+    : "Позиции героев в этом сейве прочитать не удалось (неподдерживаемая версия). Города и шахты показаны.";
 }
 $("mapLevels").addEventListener("click", e => { const b = e.target.closest("button[data-lv]"); if (b) { mapLevel = +b.dataset.lv; drawMap(); } });
 
@@ -566,7 +566,7 @@ function render(keepWeights = false) {
   const HERO_ONLY = ["army_power", "hero_levels", "top_hero_level"];
   const shown = DATA.heroes_available === false ? METRICS.filter(([k]) => !HERO_ONLY.includes(k)) : METRICS;
   const note = DATA.heroes_available === false
-    ? `<div class="msg warn" style="grid-column:1/-1">Графики «Сила армии» и «Сумма уровней героев» скрыты: в этих сейвах (обычно .GM2 — игра с человеком) данные героев зашифрованы и пока не читаются. Армия в гарнизонах городов без героев дала бы ложную картину.</div>` : "";
+    ? `<div class="msg warn" style="grid-column:1/-1">Графики «Сила армии» и «Сумма уровней героев» скрыты: в этих сейвах данные героев прочитать не удалось (например, сетевые сейвы версии 44.9). Армия в гарнизонах городов без героев дала бы ложную картину.</div>` : "";
   $("charts").innerHTML = note + shown.map(([k, t]) => `<div class="card"><h2>${t}</h2><div id="c_${k}" style="height:300px"></div></div>`).join("");
   MAPB = null;
   $("evPlayer").innerHTML = `<option value="">Все игроки</option>` + DATA.players.map(c => `<option>${esc(c)}</option>`).join("");

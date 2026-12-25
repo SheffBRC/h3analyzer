@@ -17,7 +17,8 @@ path. Charts: win-probability index (weights adjustable live), gold, income, min
 hero levels, and a per-day snapshot (resources, towns with buildings and garrisons, heroes with
 armies, skills, artifacts and spell books), a chronicle of events (captured towns, lost heroes,
 army collapses; derived by diffing consecutive saves) and a map of towns, mines and hero positions
-for the selected day. Snapshot data for heroes is unavailable for `.GM2` saves.
+for the selected day. Multiplayer `.GM2` saves of versions 44.10/44.11 are decoded too (see `src/h3analyzer/gm2.py`);
+older multiplayer formats (44.9) are analysed without heroes.
 
 Live watching of a running game (checks once a minute, updates the charts when new saves appear):
 - local server: type the folder path and press "Следить за партией";
