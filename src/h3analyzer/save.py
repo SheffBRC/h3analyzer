@@ -122,6 +122,17 @@ class MapObject:
     name: str  # lower-case def file name, e.g. "avwnagx0.def"
 
 
+@dataclass(frozen=True)
+class TileMap:
+    """Terrain of the adventure map plus the set of object instances that are still on it."""
+    size: int
+    levels: int
+    terrain: bytes  # levels * size * size terrain codes, row-major (x fastest), level 0 first
+    river: bytes  # river type per tile (0 = none)
+    road: bytes  # road type per tile (0 = none)
+    present: frozenset[int]  # indices (into SaveData.objects) of objects still standing
+
+
 @dataclass
 class SaveData:
     major: int
@@ -133,6 +144,7 @@ class SaveData:
     mines: list[MineRec]
     warnings: list[str] = field(default_factory=list)
     objects: list[MapObject] = field(default_factory=list)
+    tilemap: TileMap | None = None
 
 
 def _decode(b: bytes) -> str:
@@ -365,6 +377,7 @@ def parse(raw: bytes) -> SaveData:
         )
     warnings: list[str] = []
     heroes = []
+    gm2_nums: list[int] | None = None
     try:
         h0, stride, count = find_heroes(d, p)
         for t in range(count):
@@ -382,7 +395,7 @@ def parse(raw: bytes) -> SaveData:
     except SaveFormatError:
         heroes = []  # a rejected table is garbage: never let it leak into army/income
         try:
-            heroes, towns_end = _gm2_heroes(d, p, players)  # multiplayer saves mask their hero array
+            heroes, towns_end, gm2_nums = _gm2_heroes(d, p, players)  # multiplayer saves mask their hero array
         except (gm2.Gm2Error, SaveFormatError, struct.error, IndexError, ValueError):
             # economy, towns and mines are still readable; heroes/army are not
             heroes = []
@@ -391,7 +404,7 @@ def parse(raw: bytes) -> SaveData:
     towns = find_towns(d, p + PLAYER_SIZE * 8, towns_end)
     mines = find_mines(d, p)
     return SaveData(major, minor, names[3] if len(names) > 3 else "", players, heroes, towns, mines, warnings,
-                    find_map_objects(d))
+                    find_map_objects(d), _tilemap_of(d, gm2_nums))
 
 
 def _check_heroes(heroes: list[HeroRec]) -> None:
@@ -401,7 +414,7 @@ def _check_heroes(heroes: list[HeroRec]) -> None:
             raise SaveFormatError("hero table holds implausible heroes")
 
 
-def _gm2_heroes(d: bytes, p: int, players: list[PlayerRec]) -> tuple[list[HeroRec], int]:
+def _gm2_heroes(d: bytes, p: int, players: list[PlayerRec]) -> tuple[list[HeroRec], int, list[int]]:
     """Heroes of a multiplayer save (masked hero array, see gm2.py)."""
     _, b0, k8 = gm2.locate(d, p + PLAYER_SIZE * 8, min(len(d), p + 120_000), _plausible_name)
     region = gm2.decode_array(d, b0, k8)
@@ -414,7 +427,7 @@ def _gm2_heroes(d: bytes, p: int, players: list[PlayerRec]) -> tuple[list[HeroRe
     for pl in players:
         if abs(sum(h.owner == pl.color for h in heroes) - pl.hero_count) > 1:
             raise SaveFormatError("decoded heroes disagree with player hero counters")
-    return heroes, b0
+    return heroes, b0, gm2.numbers_at(d, b0)
 
 
 _DEF_RE = re.compile(rb"[A-Za-z0-9_]{3,12}\.[dD][eE][fF]")
@@ -459,6 +472,78 @@ def find_map_objects(d: bytes) -> list[MapObject]:
         return out
     except (struct.error, UnicodeDecodeError):
         return []
+
+
+def _def_table_start(d: bytes) -> int:
+    m = _DEF_RE.search(d)
+    return m.start() - 6 if m and m.start() >= 6 else -1
+
+
+def _tile_chain(d: bytes, start: int, end: int) -> int | None:
+    """Walk tile records from ``start``; the count of tiles if the chain ends exactly at ``end``."""
+    o, n = start, 0
+    unpack = struct.unpack_from
+    while o + 22 <= end:
+        c = unpack("<I", d, o + 18)[0]
+        if c > 300 or d[o] > 12 or d[o + 7] > 0x1F:
+            return None
+        o += 22 + 4 * c
+        n += 1
+    return n if o == end else None
+
+
+def find_tilemap(d: bytes) -> TileMap | None:
+    """Per-tile records: 7 bytes (terrain, sprite, river, river dir, road, road dir, flags), a flag byte,
+    optional object info and a list of (object instance, 2 bytes) references; length 22 + 4 * count.
+
+    The array directly precedes the object template table. Verified on 41472 tiles (144x144, 2 levels)
+    in every save of a match, and against the in-game minimap.
+    """
+    end = _def_table_start(d)
+    if end < 0:
+        return None
+    try:
+        for s in range(1500, min(end, 12_000)):
+            if d[s - 4 : s] != b"\xff\xff\xff\xff" or d[s] > 12 or d[s + 7] not in (0, 1, 0x10):
+                continue
+            n = _tile_chain(d, s, end)
+            if not n:
+                continue
+            for levels in (1, 2, 3, 4):
+                size = round((n / levels) ** 0.5)
+                if size * size * levels == n and size >= 36:
+                    break
+            else:
+                continue
+            terrain, river, road, ids = bytearray(n), bytearray(n), bytearray(n), set()
+            o = s
+            unpack = struct.unpack_from
+            for i in range(n):
+                terrain[i], river[i], road[i] = d[o], d[o + 2], d[o + 4]
+                oid = unpack("<H", d, o + 12)[0]
+                if d[o + 7] != 0 and oid != 0xFFFF:
+                    ids.add(oid)
+                c = unpack("<I", d, o + 18)[0]
+                for k in range(c):
+                    ids.add(unpack("<H", d, o + 22 + 4 * k)[0])
+                o += 22 + 4 * c
+            return TileMap(size, levels, bytes(terrain), bytes(river), bytes(road), frozenset(ids))
+    except (struct.error, IndexError):
+        return None
+    return None
+
+
+def _tilemap_of(d: bytes, gm2_nums: list[int] | None) -> TileMap | None:
+    tm = find_tilemap(d)
+    if tm is None and gm2_nums is not None:  # multiplayer save: the tile array is masked with the game's key numbers
+        end = _def_table_start(d)
+        try:
+            r = gm2.decode_tilemap(d, end, gm2_nums) if end > 0 else None
+        except (struct.error, IndexError):
+            r = None
+        if r:
+            tm = TileMap(*r[:5], r[5])
+    return tm
 
 
 def _ascii_runs(b: bytes) -> list[str]:

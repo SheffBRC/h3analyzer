@@ -492,7 +492,19 @@ const LAYER_STYLE = {
   resource: {name:"Ресурсы",   sym:"square",        color:"#f3d98a", size:5,  glyph:"■"},
   treasure: {name:"Сокровища", sym:"diamond-open",  color:"#e8d9a0", size:7,  glyph:"◇"},
 };
-const mapLayers = {obstacles:true, monster:true, artifact:true, dwelling:true, bank:true, other:true, resource:false, treasure:false};
+const TERRAINS = [["Земля","#7a5a3a"],["Песок","#d4bb85"],["Трава","#4f8a3a"],["Снег","#e6eef2"],["Болото","#4c6b5c"],["Каменистая","#9a7a50"],
+  ["Подземелье","#3d2c25"],["Лава","#8d2b1b"],["Вода","#2b62a8"],["Скала","#3a3a3f"],["Нагорье","#6c8a45"],["Пустошь","#c46a2b"]];
+const TERRAIN_SCALE = TERRAINS.flatMap(([, c], i) => [[i / 12, c], [(i + 1) / 12, c]]);
+let TERR = null;
+function terrainLevel(lv) {
+  const t = DATA.map_objects && DATA.map_objects.terrain; if (!t || !t.levels[lv]) return null;
+  TERR = TERR || {};
+  if (!TERR[lv]) { const L = t.levels[lv], dec = rows => rows.map(r => Array.from(r, c => parseInt(c, 16)));
+    TERR[lv] = {t: dec(L.terrain).map(r => r.map(v => v + 0.5)), river: dec(L.river), road: dec(L.road), raw: dec(L.terrain)}; }
+  return TERR[lv];
+}
+const alive = o => o[5] == null || selDay < o[5];
+const mapLayers = {terrain:true, roads:true, obstacles:true, monster:true, artifact:true, dwelling:true, bank:true, other:true, resource:false, treasure:false};
 let OBST = null;
 function obstacleGrid(lv) {
   const mo = DATA.map_objects; if (!mo || !mo.obstacles[lv]) return null;
@@ -514,10 +526,19 @@ function drawMap() {
   const own = o => o || "нейтральный";
   const towns = at(m.towns), mines = at(m.mines), heroes = at(m.heroes);
   const traces = [], mo = DATA.map_objects;
+  const tl = mo && terrainLevel(lv);
+  if (tl && mapLayers.terrain) traces.push({type:"heatmap", z: tl.t, x0:0, dx:1, y0:0, dy:1, zmin:0, zmax:12, showscale:false, hoverinfo:"skip",
+    colorscale: TERRAIN_SCALE, xgap:0, ygap:0});
+  if (tl && mapLayers.roads) {
+    traces.push({type:"heatmap", z: tl.river, x0:0, dx:1, y0:0, dy:1, zmin:0, zmax:1, showscale:false, hoverinfo:"skip", colorscale:[[0,"rgba(0,0,0,0)"],[1,"rgba(90,160,235,.9)"]]});
+    traces.push({type:"heatmap", z: tl.road, x0:0, dx:1, y0:0, dy:1, zmin:0, zmax:1, showscale:false, hoverinfo:"skip", colorscale:[[0,"rgba(0,0,0,0)"],[1,"rgba(215,195,150,.85)"]]});
+  }
   if (mo && mapLayers.obstacles) {
     const z = obstacleGrid(lv);
+    const tinted = !!(tl && mapLayers.terrain);   // over a real terrain the obstacles are drawn as shade, otherwise as relief
     if (z) traces.push({type:"heatmap", z, x0:0, dx:1, y0:0, dy:1, zmin:0, zmax:9, showscale:false, hoverinfo:"skip", xgap:0, ygap:0,
-      colorscale:[[0,"rgba(0,0,0,0)"],[.12,"rgba(74,58,34,.30)"],[.45,"rgba(104,92,52,.62)"],[1,"rgba(158,146,86,.90)"]]});
+      colorscale: tinted ? [[0,"rgba(0,0,0,0)"],[.2,"rgba(12,20,8,.18)"],[1,"rgba(8,12,4,.72)"]]
+                         : [[0,"rgba(0,0,0,0)"],[.12,"rgba(74,58,34,.30)"],[.45,"rgba(104,92,52,.62)"],[1,"rgba(158,146,86,.90)"]]});
   }
   // short trails: where each hero stood during the previous days
   if (d.heroes_available) {
@@ -530,7 +551,7 @@ function drawMap() {
   }
   if (mo) for (const [kind, st] of Object.entries(LAYER_STYLE)) {
     if (!mapLayers[kind]) continue;
-    const pts = mo.objects.filter(o => o[2] === lv && o[3] === kind);
+    const pts = mo.objects.filter(o => o[2] === lv && o[3] === kind && alive(o));
     if (!pts.length) continue;
     traces.push({x: pts.map(o => o[0]), y: pts.map(o => o[1]), mode:"markers", showlegend:false, name:st.name,
       marker:{symbol:st.sym, size:st.size, color:st.color, line:{color:"#000", width:.8}, opacity:.92},
@@ -552,11 +573,14 @@ function drawMap() {
     yaxis:{...AX, range:[B.y1 + pad, B.y0 - pad], scaleanchor:"x", scaleratio:1}},
     {displaylogo:false, responsive:true, scrollZoom:true});
   $("mapLegend").innerHTML = DATA.players.map(c => `<span><b style="background:${COLORS[c] || "#999"}"></b>${esc(c)}</span>`).join("")
-    + `<span><b style="background:transparent;border-color:#8d8f96"></b>нейтральные</span><span>■ город · ◆ герой · ● шахта</span>`;
+    + `<span><b style="background:transparent;border-color:#8d8f96"></b>нейтральные</span><span>■ город · ◆ герой · ● шахта</span>`
+    + (tl && mapLayers.terrain ? [...new Set(tl.raw.flat())].sort((a, b) => a - b).map(i => TERRAINS[i] ? `<span><b style="background:${TERRAINS[i][1]}"></b>${TERRAINS[i][0]}</span>` : "").join("") : "");
   $("mapLevels").innerHTML = B.ug ? ["Поверхность", "Подземелье"].map((n, i) => `<button data-lv="${i}" class="${i === lv ? "on" : ""}">${n}</button>`).join("") : "";
   if (mo) {
-    const cnt = k => mo.objects.filter(o => o[2] === lv && o[3] === k).length;
-    $("mapLayers").innerHTML = `<button data-layer="obstacles" class="${mapLayers.obstacles ? "on" : ""}"><i style="color:#9e9256">▒</i>Препятствия и рельеф</button>`
+    const cnt = k => mo.objects.filter(o => o[2] === lv && o[3] === k && alive(o)).length;
+    $("mapLayers").innerHTML = (tl ? `<button data-layer="terrain" class="${mapLayers.terrain ? "on" : ""}"><i style="color:#4f8a3a">▇</i>Рельеф</button>`
+        + `<button data-layer="roads" class="${mapLayers.roads ? "on" : ""}"><i style="color:#d7c396">═</i>Дороги и реки</button>` : "")
+      + `<button data-layer="obstacles" class="${mapLayers.obstacles ? "on" : ""}"><i style="color:#9e9256">▒</i>Препятствия</button>`
       + Object.entries(LAYER_STYLE).map(([k, st]) => `<button data-layer="${k}" class="${mapLayers[k] ? "on" : ""}"><i style="color:${st.color}">${st.glyph}</i>${st.name} (${cnt(k)})</button>`).join("");
   } else $("mapLayers").innerHTML = "";
   $("mapNote").textContent = (mo ? mo.note + " " : "") + (d.heroes_available ? "Пунктир — путь героя за последние дни. Колесо — масштаб, перетаскивание — сдвиг."
@@ -610,7 +634,7 @@ function render(keepWeights = false) {
   const note = DATA.heroes_available === false
     ? `<div class="msg warn" style="grid-column:1/-1">Графики «Сила армии» и «Сумма уровней героев» скрыты: в этих сейвах данные героев прочитать не удалось (например, сетевые сейвы версии 44.9). Армия в гарнизонах городов без героев дала бы ложную картину.</div>` : "";
   $("charts").innerHTML = note + shown.map(([k, t]) => `<div class="card"><h2>${t}</h2><div id="c_${k}" style="height:300px"></div></div>`).join("");
-  MAPB = null; OBST = null;
+  MAPB = null; OBST = null; TERR = null;
   $("evPlayer").innerHTML = `<option value="">Все игроки</option>` + DATA.players.map(c => `<option>${esc(c)}</option>`).join("");
   CHART_IDS = ["chartP", ...shown.map(([k]) => "c_" + k)];
   drawP();

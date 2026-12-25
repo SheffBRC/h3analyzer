@@ -256,3 +256,36 @@ def test_analysis_contains_map_catalogue(client):
     assert {"monster", "resource", "artifact"} <= kinds and mo["size"] >= 36
     assert all(len(row) == mo["size"] for row in mo["obstacles"]["0"]) and len(mo["obstacles"]["0"]) == mo["size"]
     assert any(c != "0" for row in mo["obstacles"]["0"] for c in row)  # scenery produced an obstacle density
+
+
+@needs_saves
+def test_tilemap_terrain_and_presence_in_ordinary_saves():
+    from h3analyzer import save
+    files = sorted(SAVES.glob("*.GM1"))
+    a, b = save.parse(files[0].read_bytes()), save.parse(files[-1].read_bytes())
+    tm = a.tilemap
+    assert tm is not None and tm.size >= 36 and len(tm.terrain) == tm.size ** 2 * tm.levels
+    assert max(tm.terrain) <= 12 and len(set(tm.terrain[: tm.size ** 2])) >= 2
+    gone = {i for i in tm.present if i not in b.tilemap.present}  # defeated guards / picked items disappear
+    assert gone and all(i < len(a.objects) for i in gone)
+
+
+@needs_hotseat
+def test_tilemap_of_multiplayer_saves_is_decoded():
+    from h3analyzer import save
+    f = sorted((HOTSEAT / "2026.09.18 21;43 JO-com-3.1").glob("*.GM2"))[0]
+    tm = save.parse(f.read_bytes()).tilemap
+    assert tm is not None and tm.levels == 2 and tm.size == 144
+    assert max(tm.terrain) <= 12 and len(set(tm.terrain[: tm.size ** 2])) >= 3  # real relief, not noise
+    assert sum(tm.terrain[tm.size ** 2 :].count(9) for _ in [0]) > tm.size ** 2 // 2  # unused underground = rock
+
+
+@needs_saves
+def test_map_catalogue_has_terrain_and_object_lifetimes(client):
+    r = client.post("/api/analyze", files=_files(8)).json()
+    mo = r["map_objects"]
+    assert mo["terrain"] and "0" in mo["terrain"]["levels"]
+    rows = mo["terrain"]["levels"]["0"]["terrain"]
+    assert len(rows) == mo["terrain"]["size"] and all(len(x) == len(rows) for x in rows)
+    assert any(o[5] is not None for o in mo["objects"])  # something was defeated or picked up within 8 days
+    assert any(e["kind"] in ("guard", "pickup", "loot") for e in r["events"])

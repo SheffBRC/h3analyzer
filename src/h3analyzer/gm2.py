@@ -159,3 +159,61 @@ def decode_array(d: bytes, b0: int, k8: int) -> bytearray:
         for k in range(0, 6, 2):
             region[s + k : s + k + 2] = region[s + k : s + k + 2][::-1]
     return region
+
+
+def numbers_at(d: bytes, b0: int) -> list[int]:
+    """The eight key numbers of the game, read from the hero array at ``b0``."""
+    buf = np.frombuffer(d, np.uint8, count=N_HEROES * STRIDE, offset=b0).reshape(N_HEROES, STRIDE)
+    return _numbers(buf)
+
+
+def decode_tilemap(d: bytes, end: int, nums: list[int]):
+    """Terrain, rivers, roads and referenced object ids of a multiplayer save.
+
+    Tile records are 22 + 4n bytes like in ordinary saves, but masked column by column: single bytes
+    with key number 4, 16-bit values with numbers 6/7, 32-bit values with the word (3, 1, 5, 2); all
+    multi-byte values are byte-reversed. Returns ``(size, levels, terrain, river, road, ids)`` or None.
+    """
+    m4, w = nums[4], bytes((nums[3], nums[1], nums[5], nums[2]))
+    k16 = bytes((nums[6], nums[7]))
+    unpack = struct.unpack_from
+
+    def count(o: int) -> int:
+        return int.from_bytes(bytes(d[o + 18 + i] ^ w[i] for i in range(4)), "big")
+
+    for s in range(1500, min(end, 12_000)):
+        if (d[s] ^ m4) > 12:
+            continue
+        o, n, ok = s, 0, True
+        while o + 22 <= end:
+            if (d[o] ^ m4) > 12:
+                ok = False
+                break
+            c = count(o)
+            if c > 300:
+                ok = False
+                break
+            o += 22 + 4 * c
+            n += 1
+        if not ok or o != end:
+            continue
+        for levels in (1, 2, 3, 4):
+            size = round((n / levels) ** 0.5)
+            if size * size * levels == n and size >= 36:
+                break
+        else:
+            continue
+        terrain, river, road, ids = bytearray(n), bytearray(n), bytearray(n), set()
+        o = s
+        for i in range(n):
+            terrain[i], river[i], road[i] = d[o] ^ m4, d[o + 2] ^ m4, d[o + 4] ^ m4
+            oid = ((d[o + 12] ^ k16[0]) << 8) | (d[o + 13] ^ k16[1])
+            if oid != 0xFFFF:
+                ids.add(oid)
+            c = count(o)
+            for k in range(c):  # entry = byte-reversed u32 masked with the word; object id in the two low bytes
+                e = o + 22 + 4 * k
+                ids.add(((d[e + 2] ^ w[2]) << 8) | (d[e + 3] ^ w[3]))
+            o += 22 + 4 * c
+        return size, levels, bytes(terrain), bytes(river), bytes(road), frozenset(ids)
+    return None

@@ -8,10 +8,12 @@ a rough relief.
 """
 from __future__ import annotations
 
+import collections
+
 import numpy as np
 
 from .. import creatures, names
-from ..save import MapObject, SaveData
+from ..save import PLAYER_COLORS, MapObject, SaveData
 
 KIND_LABEL = {
     "monster": "Охраны", "artifact": "Артефакты", "resource": "Ресурсы", "treasure": "Сокровища",
@@ -72,26 +74,112 @@ def classify(o: MapObject) -> tuple[str, str] | None:
     return "other", HOTA_NAMES.get(stem, f"объект ({stem})")
 
 
+TERRAIN_CHARS = "0123456789ab"  # terrain codes 0..11 as one hex-like digit per tile
+
+
+def _rows(data: bytes, size: int, level: int, table=None) -> list[str]:
+    chunk = data[level * size * size : (level + 1) * size * size]
+    if table is None:
+        table = TERRAIN_CHARS
+    return ["".join(table[min(v, len(table) - 1)] for v in chunk[y * size : (y + 1) * size]) for y in range(size)]
+
+
 def build(saves: list[SaveData]) -> dict | None:
-    """Catalogue from the first save that carries an object list."""
-    objs = next((s.objects for s in saves if s.objects), None)
-    if not objs:
+    """Catalogue from the first save that carries an object list, with per-object lifetime and terrain."""
+    first = next((s for s in saves if s.objects), None)
+    if first is None:
         return None
+    objs = first.objects
     size = max(36, max(max(o.x, o.y) for o in objs) + 1)
-    levels = sorted({o.z for o in objs})
+    # an object that is on the map in some save but no longer in a later one was defeated / picked up
+    sets = [s.tilemap.present if s.tilemap else None for s in saves]
+    last_seen: dict[int, int] = {}
+    for i, pres in enumerate(sets):
+        if pres is not None:
+            for k in pres:
+                last_seen[k] = i
+    n = len(saves)
     out: list[list] = []
-    grids = {z: np.zeros((size, size), np.int16) for z in levels}
-    for o in objs:
+    grids = {z: np.zeros((size, size), np.int16) for z in sorted({o.z for o in objs})}
+    for idx, o in enumerate(objs):
         r = classify(o)
         if r is None:
             if o.cls not in SKIP:
                 grids[o.z][o.y, o.x] += 1
             continue
-        out.append([o.x, o.y, o.z, r[0], r[1]])
+        seen = last_seen.get(idx)
+        until = seen + 1 if seen is not None and seen < n - 1 and any(p is not None for p in sets) else None
+        out.append([o.x, o.y, o.z, r[0], r[1], until])
     obstacles = {}
     for z, grid in grids.items():
         pad = np.pad(grid, 1)  # 3x3 box sum: clumps of mountains and forests read as impassable massifs
         blur = sum(pad[dy : dy + size, dx : dx + size] for dy in range(3) for dx in range(3))
         obstacles[str(z)] = ["".join(str(v) for v in row) for row in np.clip(blur, 0, 9)]
-    return {"size": size, "objects": out, "obstacles": obstacles, "kinds": KIND_LABEL,
-            "note": "Показано начальное расположение объектов; убитые охраны и подобранные предметы пока не отслеживаются."}
+    result = {"size": size, "objects": out, "obstacles": obstacles, "kinds": KIND_LABEL, "terrain": None,
+              "note": "Охраны, ресурсы и артефакты пропадают с карты, когда их уничтожают или подбирают."}
+    tm = next((s.tilemap for s in saves if s.tilemap), None)
+    if tm is None:
+        result["note"] = "Показано начальное расположение объектов; убитые охраны и подобранные предметы в этом сейве не отслеживаются."
+    else:
+        per = tm.size * tm.size
+        levels = {}
+        for z in range(tm.levels):
+            codes = tm.terrain[z * per : (z + 1) * per]
+            if z == 0 or any(c != 9 for c in codes):  # an unused underground (all rock) is not worth sending
+                levels[str(z)] = {"terrain": _rows(tm.terrain, tm.size, z), "river": _rows(tm.river, tm.size, z, "01111111"),
+                                  "road": _rows(tm.road, tm.size, z, "01111111")}
+        result["terrain"] = {"size": tm.size, "levels": levels}
+        result["size"] = max(size, tm.size)
+    return result
+
+
+def object_events(parsed: list, catalogue: dict | None) -> list[dict]:
+    """Chronicle entries for guards defeated and items picked up, attributed to the nearest hero."""
+    if not catalogue:
+        return []
+    first = next((d for _, d in parsed if d.objects), None)
+    if first is None:
+        return []
+    out: list[dict] = []
+    objs = [o for o in first.objects if classify(o) and o.cls not in SKIP]
+    cat = {(o.x, o.y, o.z): None for o in objs}
+    by_pos: dict[int, list[tuple]] = {}
+    for item in catalogue["objects"]:
+        if item[5] is not None:
+            by_pos.setdefault(item[5], []).append(item)
+    for j, items in sorted(by_pos.items()):
+        ref, data = parsed[j]
+        heroes = [h for h in data.heroes if h.owner < 8 and h.on_map and h.x >= 0] if not data.warnings else []
+        prev_heroes = [h for h in parsed[j - 1][1].heroes if h.owner < 8 and h.on_map and h.x >= 0] if j > 0 and not parsed[j - 1][1].warnings else []
+
+        def who(x: int, y: int, z: int) -> str | None:
+            best = None
+            for h in heroes + prev_heroes:
+                if h.z != z:
+                    continue
+                dist = max(abs(h.x - x), abs(h.y - y))
+                if dist <= 6 and (best is None or dist < best[0]):
+                    best = (dist, h.owner)
+            return PLAYER_COLORS[best[1]] if best else None
+
+        groups: dict[tuple[str | None, str], list[str]] = {}
+        for x, y, z, kind, label, _ in items:
+            who_ = who(x, y, z)
+            if kind == "artifact":
+                out.append({"day": ref.day_index, "label": ref.label, "player": who_ or "", "kind": "pickup", "importance": 1,
+                            "text": f"{who_ or 'Кто-то'} подобрал артефакт: {label}"})
+            elif kind == "monster":
+                groups.setdefault((who_, "guard"), []).append(label.replace("Охрана: ", ""))
+            elif kind in ("resource", "treasure"):
+                groups.setdefault((who_, "loot"), []).append(label)
+        for (who_, kind), labels in groups.items():
+            cnt = collections.Counter(labels)
+            text = ", ".join(f"{k} ×{v}" if v > 1 else k for k, v in cnt.most_common(6))
+            more = f" и ещё {len(labels) - sum(list(cnt.values())[:6])}" if len(cnt) > 6 else ""
+            if kind == "guard":
+                out.append({"day": ref.day_index, "label": ref.label, "player": who_ or "", "kind": "guard", "importance": 0,
+                            "text": f"{who_ or 'Кто-то'} победил охрану: {text}{more}"})
+            else:
+                out.append({"day": ref.day_index, "label": ref.label, "player": who_ or "", "kind": "loot", "importance": 0,
+                            "text": f"{who_ or 'Кто-то'} собрал: {text}{more}"})
+    return out
