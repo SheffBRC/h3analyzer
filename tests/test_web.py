@@ -108,3 +108,28 @@ def test_hotseat_without_heroes_degrades_gracefully(client):
     assert any("массив героев" in w for w in j["warnings"])
     assert max(x["income_gold"] for x in j["rows"]) > 0  # economy is still analysed
     assert j["weights"]["army"] == 0 and j["weights"]["heroes"] == 0  # no data -> no weight
+
+
+def test_folder_state_requires_local_mode(client):
+    assert client.post("/api/folder-state", json={"path": "."}).status_code == 403
+
+
+@needs_saves
+def test_folder_state_tracks_new_saves(tmp_path):
+    c = TestClient(create_app(allow_local_path=True))
+    saves = sorted(SAVES.glob("*.GM1"))[:4]
+    for p in saves[:2]:
+        (tmp_path / p.name).write_bytes(p.read_bytes())
+    s1 = c.post("/api/folder-state", json={"path": str(tmp_path)}).json()
+    assert s1["files"] == 2 and c.post("/api/folder-state", json={"path": str(tmp_path)}).json() == s1  # stable
+    a1 = c.post("/api/analyze-path", json={"path": str(tmp_path)}).json()
+    (tmp_path / saves[2].name).write_bytes(saves[2].read_bytes())  # a new autosave appears
+    s2 = c.post("/api/folder-state", json={"path": str(tmp_path)}).json()
+    assert s2["files"] == 3 and s2["signature"] != s1["signature"] and s2["latest"] == saves[2].name
+    a2 = c.post("/api/analyze-path", json={"path": str(tmp_path)}).json()
+    assert a2["meta"]["files"] == a1["meta"]["files"] + 1
+
+
+def test_folder_state_missing_folder():
+    c = TestClient(create_app(allow_local_path=True))
+    assert c.post("/api/folder-state", json={"path": "/no/such/folder"}).status_code == 400

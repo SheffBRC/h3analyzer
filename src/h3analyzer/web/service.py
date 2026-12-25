@@ -1,8 +1,10 @@
 """UI-independent analysis service: raw uploads in, JSON-ready result out."""
 from __future__ import annotations
 
+import hashlib
 import io
 import zipfile
+from collections import OrderedDict
 from pathlib import Path
 
 import numpy as np
@@ -15,6 +17,24 @@ MAX_FILES = 300
 MAX_FILE_BYTES = 40 * 1024 * 1024
 MAX_TOTAL_BYTES = 400 * 1024 * 1024
 SAVE_SUFFIXES = (".gm1", ".gm2", ".gm3", ".gm4", ".gm5", ".gm6", ".gm7", ".gm8", ".cgm")
+
+
+_PARSE_CACHE: OrderedDict[bytes, save.SaveData] = OrderedDict()
+_PARSE_CACHE_MAX = 512
+
+
+def parse_cached(raw: bytes) -> save.SaveData:
+    """``save.parse`` memoised by content hash: re-analysing a growing folder only parses new files."""
+    key = hashlib.blake2b(raw, digest_size=16).digest()
+    hit = _PARSE_CACHE.get(key)
+    if hit is not None:
+        _PARSE_CACHE.move_to_end(key)
+        return hit
+    data = save.parse(raw)  # failures are not cached: the exception propagates
+    _PARSE_CACHE[key] = data
+    while len(_PARSE_CACHE) > _PARSE_CACHE_MAX:
+        _PARSE_CACHE.popitem(last=False)
+    return data
 
 
 class InputError(ValueError):
@@ -88,7 +108,7 @@ def analyze(uploads: list[tuple[str, bytes]]) -> dict:
         entries = _order(files, warnings)
     for i, (ref, raw) in enumerate(entries, 1):
         try:
-            data = save.parse(raw)
+            data = parse_cached(raw)
         except (save.SaveFormatError, IndexError, ValueError, KeyError) as e:
             warnings.append(f"{ref.name}: не удалось разобрать ({e})")
             continue
@@ -118,6 +138,21 @@ def analyze(uploads: list[tuple[str, bytes]]) -> dict:
         "weights": weights,
         "heroes_available": not no_heroes,
     }
+
+
+def folder_state(folder: str) -> dict:
+    """Cheap fingerprint of a save folder (names, sizes, mtimes) for change polling."""
+    p = Path(folder).expanduser()
+    if not p.is_dir():
+        raise InputError(f"Папка не найдена: {p}")
+    items = []
+    for f in sorted(p.iterdir()):
+        if f.is_file() and _is_save(f.name):
+            st = f.stat()
+            items.append((f.name, st.st_size, st.st_mtime_ns))
+    sig = hashlib.blake2b(repr(items).encode(), digest_size=8).hexdigest()
+    latest = max(items, key=lambda i: i[2])[0] if items else None
+    return {"files": len(items), "signature": sig, "latest": latest}
 
 
 def analyze_folder(folder: str) -> dict:

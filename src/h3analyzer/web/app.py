@@ -60,6 +60,12 @@ def create_app(allow_local_path: bool | None = None) -> FastAPI:
             raise HTTPException(403, "Чтение локальных путей отключено на этом сервере")
         return _run(service.analyze_folder, req.path)
 
+    @app.post("/api/folder-state")
+    def folder_state(req: PathRequest) -> dict:
+        if not allow_local_path:
+            raise HTTPException(403, "Чтение локальных путей отключено на этом сервере")
+        return _run(service.folder_state, req.path)
+
     app.mount("/assets", StaticFiles(directory=STATIC), name="assets")
 
     @app.get("/")

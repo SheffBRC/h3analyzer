@@ -64,7 +64,9 @@
     <div id="localBox" class="row hidden" style="margin-top:14px">
       <input id="localPath" type="text" placeholder="…или путь к папке на этом компьютере">
       <button id="localGo" class="primary">Анализировать</button>
+      <button id="watchBtn" title="Раз в минуту проверять папку и обновлять графики, когда появляются новые сейвы">Следить за партией</button>
     </div>
+    <div id="watchStatus" class="hint hidden" style="text-align:center"></div>
     <div id="status"></div>
   </section>
 
@@ -90,7 +92,7 @@ const METRICS = [
   ["army_power","Сила армии (AI value, приблизительно)"],["towns","Города"],["hero_levels","Сумма уровней героев"],
 ];
 const $ = id => document.getElementById(id);
-let DATA = null, W = {};
+let DATA = null, W = {}, lastHeroes;
 
 const drop = $("drop");
 ["dragenter","dragover"].forEach(e => drop.addEventListener(e, ev => { ev.preventDefault(); drop.classList.add("over"); }));
@@ -125,6 +127,53 @@ $("localGo").onclick = () => run(fetch("/api/analyze-path", {
   method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({path:$("localPath").value.trim()})}));
 $("localPath").addEventListener("keydown", e => { if (e.key === "Enter") $("localGo").click(); });
 
+// ---- live watching of a local folder -------------------------------------------------------
+const WATCH_MS = 60000;
+let watch = null;  // {path, sig, timer, busy}
+const post = (url, path) => fetch(url, {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({path})});
+const hhmm = () => new Date().toLocaleTimeString("ru-RU");
+
+function watchStatus(html) { const el = $("watchStatus"); el.classList.toggle("hidden", !html); el.innerHTML = html || ""; }
+
+async function watchTick(first = false) {
+  if (!watch || watch.busy) return;
+  watch.busy = true;
+  try {
+    const st = await post("/api/folder-state", watch.path);
+    const sj = await st.json().catch(() => ({}));
+    if (!st.ok) throw new Error(sj.detail || ("Ошибка сервера " + st.status));
+    let note = "изменений нет";
+    if (first || sj.signature !== watch.sig) {
+      const r = await post("/api/analyze-path", watch.path);
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(j.detail || ("Ошибка сервера " + r.status));
+      const had = !first && DATA ? DATA.meta.files : null;
+      DATA = j; $("results").classList.remove("hidden"); $("status").innerHTML = ""; render(!first);
+      watch.sig = sj.signature;
+      note = had !== null && j.meta.files > had ? `+${j.meta.files - had} новых сейв(ов), графики обновлены` : "графики обновлены";
+    }
+    watchStatus(`👁 Наблюдение за <code>${esc(watch.path)}</code> · проверено ${hhmm()} · файлов в папке: ${sj.files} · ${note}`);
+  } catch (e) {
+    watchStatus(`👁 Наблюдение включено, но проверка не удалась (${hhmm()}): ${esc(e.message)}. Повторю через минуту.`);
+  } finally { if (watch) watch.busy = false; }
+}
+
+function watchStop() {
+  if (watch) clearInterval(watch.timer);
+  watch = null; $("watchBtn").textContent = "Следить за партией"; $("watchBtn").classList.remove("primary");
+  watchStatus("");
+}
+
+$("watchBtn").onclick = () => {
+  if (watch) return watchStop();
+  const path = $("localPath").value.trim();
+  if (!path) return showError("Укажите путь к папке с сохранениями партии");
+  watch = {path, sig: null, busy: false, timer: setInterval(() => watchTick(), WATCH_MS)};
+  $("watchBtn").textContent = "Остановить наблюдение"; $("watchBtn").classList.add("primary");
+  watchStatus("👁 Запускаю наблюдение…");
+  watchTick(true);
+};
+
 function upload(files) {
   const saves = files.filter(f => /\.(gm\d|cgm|zip)$/i.test(f.name));
   if (!saves.length) return showError("Среди выбранных файлов нет сейвов (.GM1…) или .zip");
@@ -134,6 +183,7 @@ function upload(files) {
 }
 
 async function run(promise, n) {
+  if (watch) watchStop();  // a manual analysis replaces live watching
   $("status").innerHTML = `<div class="msg"><span class="spin"></span>Разбираю${n ? " " + n + " файл(ов)" : ""}…</div>`;
   $("results").classList.add("hidden");
   try {
@@ -147,7 +197,7 @@ async function run(promise, n) {
 function showError(m) { $("status").innerHTML = `<div class="msg err">${esc(m)}</div>`; }
 const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 
-function render() {
+function render(keepWeights = false) {
   const rows = DATA.rows, days = [...new Set(rows.map(r => r.day))];
   $("results").classList.remove("hidden");
   $("stats").innerHTML = [
@@ -157,7 +207,8 @@ function render() {
   const w = DATA.warnings.concat(DATA.meta.skipped ? [`Пропущено файлов: ${DATA.meta.skipped}`] : []);
   $("warnings").innerHTML = w.length ? `<div class="msg warn">Замечания:<ul>${w.map(x => `<li>${esc(x)}</li>`).join("")}</ul></div>` : "";
 
-  W = {...DATA.weights};
+  if (!keepWeights || !Object.keys(W).length || DATA.heroes_available !== lastHeroes) W = {...DATA.weights};
+  lastHeroes = DATA.heroes_available;
   $("weights").innerHTML = COMP.map(([k, n]) => slider(k, n, 0, 1, 0.05)).join("")
     + slider("sharpness", "Резкость", 1, 15, 0.5);
   document.querySelectorAll("#weights input").forEach(i => i.oninput = () => { W[i.dataset.k] = +i.value; i.previousElementSibling.value = i.value; drawP(); });
