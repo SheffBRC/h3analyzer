@@ -133,3 +133,48 @@ def test_folder_state_tracks_new_saves(tmp_path):
 def test_folder_state_missing_folder():
     c = TestClient(create_app(allow_local_path=True))
     assert c.post("/api/folder-state", json={"path": "/no/such/folder"}).status_code == 400
+
+
+def _manifest(paths):
+    import json
+    return json.dumps([{"name": p.name, "size": p.stat().st_size, "mtime": int(p.stat().st_mtime * 1000)} for p in paths])
+
+
+@needs_saves
+def test_watch_sync_flow():
+    c = TestClient(create_app(allow_local_path=False))  # must work on a hosted (non-local) server
+    saves = sorted(SAVES.glob("*.GM1"))[:4]
+    r = c.post("/api/watch/sync", data={"manifest": _manifest(saves[:2])}).json()
+    assert sorted(r["need"]) == sorted(p.name for p in saves[:2]) and r["session"]
+    sid = r["session"]
+    up = [("files", (p.name, p.read_bytes())) for p in saves[:2]]
+    r = c.post("/api/watch/sync", data={"manifest": _manifest(saves[:2]), "session": sid}, files=up).json()
+    assert r["session"] == sid and r["meta"]["files"] == 2 and "rows" in r
+    # a new autosave appears: only it is requested and uploaded
+    m3 = _manifest(saves[:3])
+    r = c.post("/api/watch/sync", data={"manifest": m3, "session": sid}).json()
+    assert r["need"] == [saves[2].name]
+    r = c.post("/api/watch/sync", data={"manifest": m3, "session": sid},
+               files=[("files", (saves[2].name, saves[2].read_bytes()))]).json()
+    assert r["meta"]["files"] == 3
+    # server lost the session: everything is requested again, nothing crashes
+    r = c.post("/api/watch/sync", data={"manifest": m3, "session": "unknown"}).json()
+    assert len(r["need"]) == 3 and r["session"] != "unknown"
+
+
+@needs_saves
+def test_watch_sync_ignores_unannounced_and_traversal_names():
+    c = TestClient(create_app(allow_local_path=False))
+    saves = sorted(SAVES.glob("*.GM1"))[:2]
+    files = [("files", ("../../evil/" + saves[0].name, saves[0].read_bytes())),
+             ("files", ("999.GM1", saves[1].read_bytes()))]  # not in the manifest
+    r = c.post("/api/watch/sync", data={"manifest": _manifest(saves[:1])}, files=files).json()
+    assert r["meta"]["files"] == 1  # only the announced (basename-sanitised) file was used
+
+
+def test_watch_sync_validation():
+    c = TestClient(create_app())
+    assert c.post("/api/watch/sync", data={"manifest": "not json"}).status_code == 400
+    assert c.post("/api/watch/sync", data={"manifest": "[]"}).status_code == 400
+    assert c.post("/api/watch/sync", data={"manifest": '[{"name": 1}]'}).status_code == 400
+    assert c.post("/api/watch/sync", data={"manifest": '[{"name":"a.txt","size":1,"mtime":1}]'}).status_code == 400

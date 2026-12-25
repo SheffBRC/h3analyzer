@@ -66,6 +66,9 @@
       <button id="localGo" class="primary">Анализировать</button>
       <button id="watchBtn" title="Раз в минуту проверять папку и обновлять графики, когда появляются новые сейвы">Следить за партией</button>
     </div>
+    <div id="dirBox" class="row hidden" style="margin-top:14px">
+      <button id="dirWatchBtn" title="Chrome/Edge: браузер сам раз в минуту проверяет выбранную папку и загружает только новые сейвы">Следить за папкой партии (в браузере)</button>
+    </div>
     <div id="watchStatus" class="hint hidden" style="text-align:center"></div>
     <div id="status"></div>
   </section>
@@ -120,6 +123,7 @@ function walk(entry) {
   });
 }
 
+if (window.showDirectoryPicker) $("dirBox").classList.remove("hidden");
 fetch("/api/config").then(r => r.json()).then(c => {
   if (c.allow_local_path) $("localBox").classList.remove("hidden");
 });
@@ -135,10 +139,47 @@ const hhmm = () => new Date().toLocaleTimeString("ru-RU");
 
 function watchStatus(html) { const el = $("watchStatus"); el.classList.toggle("hidden", !html); el.innerHTML = html || ""; }
 
+async function dirTick(first) {
+  const w = watch, files = [];
+  for await (const [name, h] of w.dir.entries()) {
+    if (h.kind === "file" && /\.(gm\d|cgm)$/i.test(name)) files.push(await h.getFile());
+  }
+  if (!files.length) throw new Error("в папке нет сейвов (.GM1 …)");
+  const key = f => f.size + ":" + f.lastModified;
+  const manifest = files.map(f => ({name: f.name, size: f.size, mtime: f.lastModified}));
+  const sig = manifest.map(m => m.name + "|" + m.size + "|" + m.mtime).sort().join(",");
+  if (!first && sig === w.sig) return `проверено ${hhmm()} · файлов в папке: ${files.length} · изменений нет`;
+  let need = null, j;
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const fd = new FormData();
+    fd.append("manifest", JSON.stringify(manifest));
+    fd.append("session", w.session || "");
+    const send = need ? files.filter(f => need.includes(f.name)) : files.filter(f => w.sent[f.name] !== key(f));
+    send.forEach(f => fd.append("files", f, f.name));
+    const r = await fetch("/api/watch/sync", {method: "POST", body: fd});
+    j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(j.detail || ("Ошибка сервера " + r.status));
+    if (j.session !== w.session) { w.session = j.session; if (!need) w.sent = {}; }
+    send.forEach(f => w.sent[f.name] = key(f));
+    if (!j.need) break;
+    need = j.need; need.forEach(n => delete w.sent[n]);  // server lacks these: send them next round
+  }
+  if (j.need) throw new Error("сервер не принял все файлы, повторю через минуту");
+  const had = !first && DATA ? DATA.meta.files : null;
+  DATA = j; $("results").classList.remove("hidden"); $("status").innerHTML = ""; render(!first);
+  w.sig = sig;
+  const note = had !== null && j.meta.files > had ? `+${j.meta.files - had} новых сейв(ов), графики обновлены` : "графики обновлены";
+  return `проверено ${hhmm()} · файлов в папке: ${files.length} · ${note}`;
+}
+
 async function watchTick(first = false) {
   if (!watch || watch.busy) return;
   watch.busy = true;
   try {
+    if (watch.dir) {
+      watchStatus(`👁 Наблюдение за папкой <b>${esc(watch.dir.name)}</b> · ${esc(await dirTick(first))}`);
+      return;
+    }
     const st = await post("/api/folder-state", watch.path);
     const sj = await st.json().catch(() => ({}));
     if (!st.ok) throw new Error(sj.detail || ("Ошибка сервера " + st.status));
@@ -160,7 +201,9 @@ async function watchTick(first = false) {
 
 function watchStop() {
   if (watch) clearInterval(watch.timer);
-  watch = null; $("watchBtn").textContent = "Следить за партией"; $("watchBtn").classList.remove("primary");
+  watch = null;
+  $("watchBtn").textContent = "Следить за партией"; $("watchBtn").classList.remove("primary");
+  $("dirWatchBtn").textContent = "Следить за папкой партии (в браузере)"; $("dirWatchBtn").classList.remove("primary");
   watchStatus("");
 }
 
@@ -170,6 +213,17 @@ $("watchBtn").onclick = () => {
   if (!path) return showError("Укажите путь к папке с сохранениями партии");
   watch = {path, sig: null, busy: false, timer: setInterval(() => watchTick(), WATCH_MS)};
   $("watchBtn").textContent = "Остановить наблюдение"; $("watchBtn").classList.add("primary");
+  watchStatus("👁 Запускаю наблюдение…");
+  watchTick(true);
+};
+
+$("dirWatchBtn").onclick = async () => {
+  if (watch) return watchStop();
+  let dir;
+  try { dir = await window.showDirectoryPicker({mode: "read"}); }
+  catch (e) { if (e.name !== "AbortError") showError("Не удалось получить доступ к папке: " + e.message); return; }
+  watch = {dir, session: "", sent: {}, sig: null, busy: false, timer: setInterval(() => watchTick(), WATCH_MS)};
+  $("dirWatchBtn").textContent = "Остановить наблюдение"; $("dirWatchBtn").classList.add("primary");
   watchStatus("👁 Запускаю наблюдение…");
   watchTick(true);
 };

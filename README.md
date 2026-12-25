@@ -16,8 +16,14 @@ Files are analysed in memory and never stored. On loopback you can also type a l
 path. Charts: win-probability index (weights adjustable live), gold, income, mines, army, towns,
 hero levels.
 
+Live watching of a running game (checks once a minute, updates the charts when new saves appear):
+- local server: type the folder path and press "Следить за партией";
+- hosted server (Render etc.): press "Следить за папкой партии (в браузере)" (Chrome/Edge only).
+  The browser polls the folder and uploads only new saves; the server keeps them in memory per session.
+
 API: `GET /api/health`, `GET /api/config`, `POST /api/analyze` (multipart `files`),
-`POST /api/analyze-path` (`{"path": ...}`, enabled only when serving on 127.0.0.1).
+`POST /api/analyze-path` (`{"path": ...}`, enabled only when serving on 127.0.0.1),
+`POST /api/folder-state` (same restriction), `POST /api/watch/sync` (multipart: `manifest`, `session`, `files`).
 Limits: 300 files, 40 MB per file, 400 MB total, 128 MB per unpacked save.
 
 Status: parser verified on HotA 44/10 (towns/heroes cross-checked against player counters
