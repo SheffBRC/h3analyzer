@@ -160,7 +160,7 @@ function render() {
   W = {...DATA.weights};
   $("weights").innerHTML = COMP.map(([k, n]) => slider(k, n, 0, 1, 0.05)).join("")
     + slider("sharpness", "Резкость", 1, 15, 0.5);
-  document.querySelectorAll("#weights input").forEach(i => i.oninput = () => { W[i.dataset.k] = +i.value; i.nextElementSibling.value = i.value; drawP(); });
+  document.querySelectorAll("#weights input").forEach(i => i.oninput = () => { W[i.dataset.k] = +i.value; i.previousElementSibling.value = i.value; drawP(); });
 
   const HERO_ONLY = ["army_power", "hero_levels"];
   const shown = DATA.heroes_available === false ? METRICS.filter(([k]) => !HERO_ONLY.includes(k)) : METRICS;
