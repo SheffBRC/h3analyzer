@@ -31,6 +31,8 @@ Live watching of a running game (checks once a minute, updates the charts when n
 Accounts: optional Google sign-in and a personal cabinet that keeps analysed matches in the compact `.h3a` format
 (~50 KB per match); see `docs/accounts.md` for the setup.
 
+Privacy policy: `GET /privacy`.
+
 API: `GET /api/health`, `GET /api/config`, `POST /api/analyze` (multipart `files`),
 `POST /api/analyze-path` (`{"path": ...}`, enabled only when serving on 127.0.0.1),
 `POST /api/folder-state` (same restriction), `POST /api/watch/sync` (multipart: `manifest`, `session`, `files`).

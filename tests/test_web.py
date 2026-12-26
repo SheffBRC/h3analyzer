@@ -26,7 +26,11 @@ def _files(n=8, rename=None):
 
 def test_health_and_index(client):
     assert client.get("/api/health").json() == {"status": "ok"}
-    assert "h3analyzer" in client.get("/").text
+    home = client.get("/").text
+    assert "h3analyzer" in home and 'href="/privacy"' in home
+    privacy = client.get("/privacy")
+    assert privacy.status_code == 200
+    assert "Политика конфиденциальности" in privacy.text and "Google" in privacy.text
     assert client.get("/api/config").json()["allow_local_path"] is False
 
 

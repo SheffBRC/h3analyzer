@@ -170,6 +170,8 @@
   @media (max-width:700px) { .res { grid-template-columns:repeat(2,1fr) !important; }
   }
   @media (max-width:700px) { .grid, .players { grid-template-columns:1fr; } input[type=text] { min-width:0; width:100%; } .daybar b { min-width:0; font-size:12px; } header h1 { font-size:24px; } }
+  footer.site { max-width:1220px; margin:0 auto; padding:0 20px 36px; text-align:center; color:var(--mute); font-size:13px; }
+  footer.site a, .hint a, .note a { color:var(--gold2); }
 </style>
 </head>
 <body>
@@ -203,6 +205,7 @@
     </div>
     <div id="watchStatus" class="hint hidden" style="text-align:center"></div>
     <div id="status"></div>
+    <div class="hint">h3analyzer разбирает автосохранения HotA: экономика, армия, города, герои и индекс преимущества по дням. Вход через Google нужен только для личного кабинета. <a href="/privacy">Политика конфиденциальности</a>.</div>
   </section>
 
   <section class="card hidden" id="cabinet">
@@ -721,7 +724,7 @@ function renderAccount() {
 async function renderCabinet(msg) {
   const body = $("cabinetBody"), u = ME && ME.user;
   if (!u) {
-    body.innerHTML = `<div class="note">Войдите через Google, чтобы сохранять разобранные партии, возвращаться к ним позже и скачивать их в компактном формате <code>.h3a</code> (около 50 КБ вместо десятков МБ сейвов). Хранятся только результаты анализа, сами сейвы не сохраняются.</div><div id="gsiBtn2" style="margin-top:12px"></div>`;
+    body.innerHTML = `<div class="note">Войдите через Google, чтобы сохранять разобранные партии, возвращаться к ним позже и скачивать их в компактном формате <code>.h3a</code> (около 50 КБ вместо десятков МБ сейвов). Хранятся только результаты анализа, сами сейвы не сохраняются. Google передаёт идентификатор аккаунта, почту, имя и аватар. Подробнее: <a href="/privacy">политика конфиденциальности</a>.</div><div id="gsiBtn2" style="margin-top:12px"></div>`;
     if (window.google && google.accounts && google.accounts.id)
       google.accounts.id.renderButton($("gsiBtn2"), {theme: "filled_black", size: "large", shape: "rectangular", text: "signin_with", locale: "ru"});
     return;
@@ -878,5 +881,6 @@ function drawLine(id, key) {
   el.on("plotly_click", pickDay);
 }
 </script>
+<footer class="site"><a href="/privacy">Политика конфиденциальности</a></footer>
 </body>
 </html>

@@ -21,9 +21,12 @@ Optional. Without the settings below the site works exactly as before (no sign-i
 
 ## Google Cloud Console (once)
 1. https://console.cloud.google.com -> create a project.
-2. APIs & Services -> OAuth consent screen: type External, app name, support e-mail; scopes `openid`, `email`, `profile`.
+2. Google Auth Platform -> Branding: app name, support e-mail, homepage
+   `https://<your-service>.onrender.com`, privacy policy `https://<your-service>.onrender.com/privacy`.
+   Audience: External. Data Access scopes: `openid`, `email`, `profile`.
    Publish the app ("In production") so that anyone can sign in; in "Testing" only listed test users can.
-3. Credentials -> Create credentials -> OAuth client ID -> **Web application**.
+   Publishing stays disabled until the homepage and privacy policy URLs are filled in.
+3. Clients -> Create client -> **Web application**.
    Authorized JavaScript origins: `https://<your-service>.onrender.com`, and for local tests `http://localhost:8000`
    and `http://127.0.0.1:8000`. (Authorized redirect URIs are not needed for this flow.)
 4. Copy the **Client ID** (there is no client secret to configure).

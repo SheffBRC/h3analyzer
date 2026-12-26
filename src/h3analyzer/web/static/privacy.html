@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Политика конфиденциальности — h3analyzer</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700&family=Lora:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --wood:#1a110a; --inset:#150e08; --ink:#ecdfba; --mute:#a99872; --line:#5a4325;
+    --gold:#d9ae4c; --gold2:#f3d98a; --gold-dark:#8a6521;
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; font:16px/1.6 "Lora",Georgia,"Times New Roman",serif; color:var(--ink);
+    background:
+      radial-gradient(ellipse at 50% -10%, #4a3018 0%, transparent 60%),
+      repeating-linear-gradient(90deg, rgba(0,0,0,.18) 0 2px, transparent 2px 46px),
+      repeating-linear-gradient(0deg, rgba(255,255,255,.012) 0 1px, transparent 1px 6px),
+      var(--wood); background-attachment:fixed; }
+  header { padding:26px 28px 18px; text-align:center; border-bottom:2px solid var(--gold-dark);
+    background:linear-gradient(#3a2614,#1f140b); box-shadow:0 4px 18px rgba(0,0,0,.6), inset 0 -1px 0 var(--gold); }
+  header h1 { margin:0; font:700 28px/1.15 "Cinzel",Georgia,serif; letter-spacing:.12em; text-transform:uppercase;
+    background:linear-gradient(#fff3c4,#e2b650 45%,#8a5d17); -webkit-background-clip:text; background-clip:text; color:transparent; }
+  header p { margin:10px 0 0; }
+  header a, main a { color:var(--gold2); }
+  main { max-width:820px; margin:0 auto; padding:24px 20px 70px; }
+  .card { background:linear-gradient(#32221a,#271a11); border:1px solid var(--gold-dark); border-radius:4px; padding:22px 24px;
+    box-shadow:0 6px 22px rgba(0,0,0,.55), inset 0 0 0 3px #1b110a, inset 0 0 0 4px #6b4c1f; }
+  h2 { font:700 17px "Cinzel",Georgia,serif; letter-spacing:.08em; text-transform:uppercase; color:var(--gold2); margin:26px 0 8px; }
+  h2:first-child { margin-top:0; }
+  p, li { color:var(--ink); }
+  ul { padding-left:1.2em; }
+  .mute { color:var(--mute); font-size:14px; }
+  hr { border:0; border-top:1px solid var(--line); margin:28px 0; }
+</style>
+</head>
+<body>
+<header>
+  <h1>h3analyzer</h1>
+  <p><a href="/">На главную</a></p>
+</header>
+<main>
+  <article class="card">
+    <h2>Политика конфиденциальности</h2>
+    <p class="mute">Обновлено: 26 декабря 2026. Сайт: <a href="https://h3analyzer.onrender.com">https://h3analyzer.onrender.com</a></p>
+    <p>h3analyzer разбирает автосохранения Heroes of Might and Magic III / HotA и показывает графики партии. Вход через Google нужен только для личного кабинета: сохранить уже разобранную партию, открыть её позже и скачать компактный файл <code>.h3a</code>.</p>
+
+    <h2>Какие данные мы получаем</h2>
+    <ul>
+      <li><b>Без входа.</b> Файлы сейвов, которые вы загружаете для разбора, обрабатываются в памяти сервера и не записываются в кабинет. При режиме «следить за папкой» браузер может присылать новые сейвы; сервер держит их во временной памяти сессии, пока идёт наблюдение.</li>
+      <li><b>Вход через Google.</b> После согласия Google передаёт идентификатор аккаунта, адрес почты, имя и ссылку на аватар. Пароль Google мы не получаем и не храним.</li>
+      <li><b>Кабинет.</b> Если вы сохраняете партию, мы храним название, дату, краткие метаданные и сжатый результат анализа (<code>.h3a</code>), а не исходные файлы сейвов. Лимит по умолчанию: 30 партий и 30 МБ на пользователя.</li>
+      <li><b>Сессия.</b> После входа ставится cookie <code>h3a_session</code> (HttpOnly, SameSite=Lax, на HTTPS ещё и Secure). Срок — до 30 дней или до выхода.</li>
+      <li><b>Технические журналы.</b> Хостинг может писать обычные серверные логи: время запроса, IP-адрес, тип браузера. Это нужно для работы и защиты сайта.</li>
+    </ul>
+
+    <h2>Зачем используются данные Google</h2>
+    <p>Данные аккаунта Google используются только чтобы узнать вас при повторном входе, показать имя и аватар в шапке и привязать сохранённые партии к вашему кабинету. Мы не продаём эти данные, не используем их для рекламы и не передаём их третьим лицам для их собственных целей.</p>
+    <p>Использование данных, полученных через Google, ограничено работой этой функции входа и кабинета и соответствует Google API Services User Data Policy, включая требования Limited Use.</p>
+
+    <h2>Где хранятся данные и кто ещё их видит</h2>
+    <ul>
+      <li>Сайт размещён на Render. База кабинета — внешний Postgres (например Neon).</li>
+      <li>Страница подключает Google Identity Services для кнопки входа, Google Fonts и библиотеку графиков Plotly. Эти сервисы получают обычный технический запрос браузера при открытии страницы.</li>
+      <li>Другие пользователи не видят ваши сохранённые партии.</li>
+    </ul>
+
+    <h2>Как удалить данные</h2>
+    <ul>
+      <li>Партию можно удалить в кабинете кнопкой «Удалить».</li>
+      <li>Выйти из аккаунта можно кнопкой «Выйти».</li>
+      <li>Чтобы удалить сам аккаунт и оставшиеся данные кабинета, напишите на адрес поддержки, указанный на экране согласия Google при входе.</li>
+      <li>Доступ приложения к аккаунту Google можно отозвать в настройках Google: <a href="https://myaccount.google.com/permissions">https://myaccount.google.com/permissions</a>.</li>
+    </ul>
+
+    <h2>Дети</h2>
+    <p>Сервис не предназначен для детей младше 13 лет. Мы сознательно не собираем данные детей.</p>
+
+    <h2>Изменения</h2>
+    <p>Если состав данных или цели обработки изменятся, эта страница будет обновлена.</p>
+
+    <hr>
+    <h2>Privacy Policy (English)</h2>
+    <p class="mute">Last updated: 26 December 2026. Homepage: <a href="https://h3analyzer.onrender.com">https://h3analyzer.onrender.com</a></p>
+    <p>h3analyzer analyses Heroes of Might and Magic III / HotA autosaves and draws match charts. Google Sign-In is optional and is used only for a personal cabinet: save an already analysed match, reopen it later, and download a compact <code>.h3a</code> file.</p>
+    <p><b>Without an account</b>, uploaded saves are analysed in memory and are not stored in a cabinet. Folder watching may keep newly uploaded saves in temporary session memory while watching is active.</p>
+    <p><b>With Google Sign-In</b>, Google provides an account id, e-mail address, name, and avatar URL. We do not receive or store the Google password. If you save a match, we store the title, date, short metadata, and the packed analysis result, not the original save files. Default quota: 30 matches and 30 MB per user. After sign-in we set an HttpOnly session cookie <code>h3a_session</code> for up to 30 days.</p>
+    <p>Google user data is used only to authenticate you, show your name and avatar, and attach saved matches to your cabinet. We do not sell this data, use it for advertising, or share it with third parties for their own purposes. Our use of Google user data is limited to this sign-in and cabinet feature and complies with the Google API Services User Data Policy, including Limited Use requirements.</p>
+    <p>The site is hosted on Render. Cabinet records are stored in an external Postgres database. The page loads Google Identity Services, Google Fonts, and Plotly. Other users cannot see your saved matches. Hosting logs may include standard request data such as time, IP address, and browser type.</p>
+    <p>You can delete saved matches in the cabinet and sign out at any time. To delete the account itself, contact the support e-mail shown on the Google consent screen. You can also revoke access at <a href="https://myaccount.google.com/permissions">https://myaccount.google.com/permissions</a>.</p>
+    <p>This service is not directed at children under 13.</p>
+  </article>
+</main>
+</body>
+</html>

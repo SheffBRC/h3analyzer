@@ -116,6 +116,10 @@ def create_app(allow_local_path: bool | None = None, accounts_cfg: accounts.Acco
     def index() -> FileResponse:
         return FileResponse(STATIC / "index.html")
 
+    @app.get("/privacy")
+    def privacy() -> FileResponse:
+        return FileResponse(STATIC / "privacy.html")
+
     return app
 
 
