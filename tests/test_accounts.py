@@ -3,7 +3,7 @@ import io
 import pytest
 from fastapi.testclient import TestClient
 
-from h3analyzer.web import h3a
+from h3analyzer.web import h3a, stamp
 from h3analyzer.web.accounts import AccountsConfig
 from h3analyzer.web.app import create_app
 
@@ -25,6 +25,11 @@ def make_result(n_days=3) -> dict:
                         for d in range(1, n_days + 1)],
             "events": [{"day": 1, "label": "D1", "player": "Red", "kind": "town", "importance": 2, "text": "Red захватил город"}],
             "weights": {"income": 0.2}, "warnings": [], "heroes_available": True, "map_objects": None}
+
+
+def S(result=None, secret="s3cret", now=None) -> dict:
+    """A stamp as the server attaches to a real analysis."""
+    return stamp.make(result or make_result(), secret, now)
 
 
 @pytest.fixture
@@ -66,8 +71,8 @@ def test_allowlist(tmp_path):
 
 def test_save_list_open_rename_download_delete(client):
     login(client)
-    assert client.post("/api/matches", json={"title": "Финал", "result": make_result()}).status_code == 403  # csrf
-    r = client.post("/api/matches", json={"title": "Финал", "result": make_result()}, headers=H)
+    assert client.post("/api/matches", json={"title": "Финал", "stamp": S()}).status_code == 403  # csrf
+    r = client.post("/api/matches", json={"title": "Финал", "stamp": S()}, headers=H)
     assert r.status_code == 200 and r.json()["quota"]["matches"] == 1
     mid = r.json()["id"]
     lst = client.get("/api/matches").json()["matches"]
@@ -84,7 +89,7 @@ def test_save_list_open_rename_download_delete(client):
 
 def test_users_cannot_touch_each_others_matches(client):
     login(client, "tok-anna")
-    mid = client.post("/api/matches", json={"result": make_result()}, headers=H).json()["id"]
+    mid = client.post("/api/matches", json={"stamp": S()}, headers=H).json()["id"]
     login(client, "tok-boris")
     assert client.get("/api/matches").json()["matches"] == []
     assert client.get(f"/api/matches/{mid}").status_code == 404
@@ -95,17 +100,53 @@ def test_users_cannot_touch_each_others_matches(client):
     assert client.get(f"/api/matches/{mid}").status_code == 200  # still there for the owner
 
 
-def test_quota_and_validation(client):
+def test_quota_and_the_stamp_is_required(client):
     login(client)
     for i in range(3):
-        assert client.post("/api/matches", json={"result": make_result()}, headers=H).status_code == 200
-    r = client.post("/api/matches", json={"result": make_result()}, headers=H)
+        assert client.post("/api/matches", json={"stamp": S()}, headers=H).status_code == 200
+    r = client.post("/api/matches", json={"stamp": S()}, headers=H)
     assert r.status_code == 409 and "лимит" in r.json()["detail"]
     assert client.post("/api/matches", content=b"not json", headers=H).status_code == 400
-    assert client.post("/api/matches", json={"result": {"rows": []}}, headers=H).status_code == 400
+    assert client.post("/api/matches", json={"result": make_result()}, headers=H).status_code == 400  # no ready data accepted
+    assert client.post("/api/matches", json={"stamp": {"blob": "AAAA", "ts": 1, "sig": "00"}}, headers=H).status_code == 400
 
 
-def test_h3a_roundtrip_import_open_and_untrusted_fields(client):
+def test_forged_stale_and_foreign_stamps_are_rejected(client):
+    login(client)
+    st = S()
+    forged = {**st, "blob": S(make_result(9))["blob"]}                 # blob from another stamp, signature of this one
+    assert client.post("/api/matches", json={"stamp": forged}, headers=H).status_code == 400
+    assert client.post("/api/matches", json={"stamp": S(secret="other-server")}, headers=H).status_code == 400
+    old = S(now=1_000_000)                                           # more than two days old
+    r = client.post("/api/matches", json={"stamp": old}, headers=H)
+    assert r.status_code == 400 and "устарел" in r.json()["detail"]
+    own = h3a.pack(make_result())[0]                                  # a valid .h3a someone made by hand: no signature
+    import base64
+    assert client.post("/api/matches", json={"stamp": {"blob": base64.b64encode(own).decode(), "ts": 1, "sig": "x"}}, headers=H).status_code == 400
+    assert client.get("/api/matches").json()["matches"] == []
+
+
+def test_update_replaces_a_saved_match_and_keeps_its_title(client):
+    login(client)
+    mid = client.post("/api/matches", json={"title": "Онлайн", "stamp": S(make_result(3))}, headers=H).json()["id"]
+    r = client.put(f"/api/matches/{mid}", json={"stamp": S(make_result(7))}, headers=H)
+    assert r.status_code == 200 and r.json()["title"] == "Онлайн"
+    lst = client.get("/api/matches").json()["matches"]
+    assert len(lst) == 1 and lst[0]["days"] == 7 and lst[0]["title"] == "Онлайн"
+    assert client.get(f"/api/matches/{mid}").json()["details"][-1]["day"] == 7
+    assert client.put(f"/api/matches/{mid}", json={"stamp": S()}).status_code == 403  # csrf
+    login(client, "tok-boris")
+    assert client.put(f"/api/matches/{mid}", json={"stamp": S()}, headers=H).status_code == 404  # not the owner
+
+
+def test_no_way_to_upload_a_ready_file_into_the_cabinet(client):
+    login(client)
+    blob = h3a.pack(make_result())[0]
+    r = client.post("/api/matches/import", files={"file": ("m.h3a", blob)}, headers=H)
+    assert r.status_code in (404, 405)
+
+
+def test_h3a_roundtrip_open_and_untrusted_fields(client):
     res = make_result()
     res["events"][0]["importance"] = '2" onmouseover="alert(1)'  # would land in a class attribute
     res["details"][0]["day"] = "1<script>"
@@ -120,10 +161,6 @@ def test_h3a_roundtrip_import_open_and_untrusted_fields(client):
     o = client.post("/api/open-h3a", files={"file": ("m.h3a", blob)})
     assert o.status_code == 200 and len(o.json()["rows"]) == 6
     assert client.post("/api/open-h3a", files={"file": ("m.h3a", b"junk")}).status_code == 400
-    login(client)
-    i = client.post("/api/matches/import", files={"file": ("m.h3a", blob)}, headers=H)
-    assert i.status_code == 200 and client.get("/api/matches").json()["matches"][0]["title"] == "T"
-    assert client.post("/api/matches/import", files={"file": ("m.h3a", b"junk")}, headers=H).status_code == 400
 
 
 def test_h3a_is_small_and_sane_for_a_real_match():
@@ -144,3 +181,20 @@ def test_broken_database_does_not_take_the_site_down(tmp_path):
     assert c.get("/api/health").json() == {"status": "ok"}
     assert c.get("/api/config").json()["accounts"]["enabled"] is False
     assert c.get("/api/me").status_code == 404
+
+
+def test_real_analysis_is_stamped_and_can_be_saved(client, tmp_path):
+    import os
+    from pathlib import Path
+    saves = Path(os.environ.get("H3_SAVES", "../games/HotA Random/2026.01.06 18;34 JO-Community-2.2"))
+    if not saves.is_dir():
+        pytest.skip("sample saves not available")
+    files = [("files", (p.name, p.read_bytes())) for p in sorted(saves.glob("*.GM1"))[:5]]
+    r = client.post("/api/analyze", files=files).json()
+    assert set(r["stamp"]) == {"blob", "ts", "sig"}
+    login(client)
+    mid = client.post("/api/matches", json={"title": "Разбор", "stamp": r["stamp"]}, headers=H).json()["id"]
+    back = client.get(f"/api/matches/{mid}").json()
+    assert back["rows"] == r["rows"] and "stamp" not in back  # the stamp itself is not stored in the match
+    plain = TestClient(create_app(allow_local_path=False, accounts_cfg=AccountsConfig()))
+    assert "stamp" not in plain.post("/api/analyze", files=files).json()  # nothing extra without accounts

@@ -14,6 +14,7 @@ from fastapi.responses import Response
 from starlette.middleware.sessions import SessionMiddleware
 
 from . import h3a
+from . import stamp as stamp_mod
 from .accounts import AccountsConfig, QuotaError, Store
 
 MAX_BODY = 12 * 1024 * 1024
@@ -88,40 +89,55 @@ def register(app: FastAPI, cfg: AccountsConfig, verify: Callable[[str, str], dic
         user = current(request)
         return {"matches": store.list_matches(user.id), "quota": quota(user.id)}
 
+    def stamped_blob(stamp: object, title: str) -> tuple[bytes, dict]:
+        try:
+            blob = stamp_mod.verify(stamp, cfg.session_secret)
+            meta, result = h3a.unpack(blob)
+            title = title.strip() or str(meta.get("title", ""))
+            return (blob, meta) if title == meta.get("title") else h3a.pack(result, title)
+        except h3a.H3AError as e:
+            raise HTTPException(400, str(e)) from e
+
     @app.post("/api/matches")
     async def save_match(request: Request) -> dict:
+        """Save an analysis. Only a server-issued stamp is accepted, there is no way to upload a ready file."""
         need_csrf(request)
         user = current(request)
         raw = await request.body()
         if len(raw) > MAX_BODY:
-            raise HTTPException(413, "партия слишком большая")
+            raise HTTPException(413, "слишком большой запрос")
         try:
             body = json.loads(raw)
-            blob, meta = h3a.pack(body["result"], str(body.get("title", "")).strip())
-        except h3a.H3AError as e:
-            raise HTTPException(400, str(e)) from e
+            stamp, title = body["stamp"], str(body.get("title", ""))
         except (ValueError, KeyError, TypeError):
-            raise HTTPException(400, "неверные данные партии") from None
+            raise HTTPException(400, "нет подтверждения разбора: разберите партию заново") from None
+        blob, meta = stamped_blob(stamp, title)
         try:
             mid = store.add_match(user.id, meta["title"], meta, blob)
         except QuotaError as e:
             raise HTTPException(409, str(e)) from e
         return {"id": mid, "title": meta["title"], "quota": quota(user.id)}
 
-    @app.post("/api/matches/import")
-    async def import_match(request: Request, file: UploadFile = File(...)) -> dict:
+    @app.put("/api/matches/{mid}")
+    async def update_match(mid: int, request: Request) -> dict:
+        """Replace a saved match with a newer analysis of the same game (live watching keeps one entry up to date)."""
         need_csrf(request)
         user = current(request)
-        data = await file.read(h3a.MAX_FILE + 1)
         try:
-            meta, result = h3a.unpack(data)
-            blob, meta = h3a.pack(result, str(meta.get("title", "")))
-            mid = store.add_match(user.id, meta["title"], meta, blob)
-        except h3a.H3AError as e:
-            raise HTTPException(400, str(e)) from e
+            body = json.loads(await request.body())
+            stamp = body["stamp"]
+        except (ValueError, KeyError, TypeError):
+            raise HTTPException(400, "нет подтверждения разбора: разберите партию заново") from None
+        found = store.get_blob(user.id, mid)
+        if found is None:
+            raise HTTPException(404, "партия не найдена")
+        blob, meta = stamped_blob(stamp, found[0])
+        try:
+            if not store.replace(user.id, mid, meta, blob):
+                raise HTTPException(404, "партия не найдена")
         except QuotaError as e:
             raise HTTPException(409, str(e)) from e
-        return {"id": mid, "title": meta["title"], "quota": quota(user.id)}
+        return {"id": mid, "title": found[0], "quota": quota(user.id)}
 
     def load(user, mid: int) -> tuple[str, bytes]:
         found = store.get_blob(user.id, mid)

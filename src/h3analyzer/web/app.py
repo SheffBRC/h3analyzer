@@ -13,7 +13,7 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from . import account_routes, accounts, h3a, service, sessions
+from . import account_routes, accounts, h3a, service, sessions, stamp
 
 STATIC = Path(__file__).parent / "static"
 
@@ -40,6 +40,12 @@ def create_app(allow_local_path: bool | None = None, accounts_cfg: accounts.Acco
         except Exception as e:  # e.g. an unreachable database: the analyser itself must keep working
             logging.getLogger("uvicorn.error").error("accounts disabled, the database is not usable: %s", e)
             acc = accounts.AccountsConfig()
+
+    def stamped(result: dict) -> dict:
+        """With accounts on, a real analysis carries a server-signed copy that the cabinet can save."""
+        if acc.enabled and isinstance(result, dict) and "rows" in result:
+            result["stamp"] = stamp.make(result, acc.session_secret)
+        return result
 
     @app.get("/api/health")
     def health() -> dict:
@@ -75,7 +81,7 @@ def create_app(allow_local_path: bool | None = None, accounts_cfg: accounts.Acco
             if total > service.MAX_TOTAL_BYTES or len(uploads) >= service.MAX_FILES * 2:
                 raise HTTPException(413, "Слишком много данных за один запрос")
             uploads.append((f.filename or "unnamed", data))
-        return _run(service.analyze, uploads)
+        return stamped(_run(service.analyze, uploads))
 
     @app.post("/api/watch/sync")
     async def watch_sync(
@@ -96,13 +102,13 @@ def create_app(allow_local_path: bool | None = None, accounts_cfg: accounts.Acco
             if total > service.MAX_TOTAL_BYTES:
                 raise HTTPException(413, "Слишком много данных за один запрос")
             uploads.append((f.filename or "unnamed", data))
-        return await run_in_threadpool(_run, sessions.sync, session or None, parsed, uploads)
+        return stamped(await run_in_threadpool(_run, sessions.sync, session or None, parsed, uploads))
 
     @app.post("/api/analyze-path")
     def analyze_path(req: PathRequest) -> dict:
         if not allow_local_path:
             raise HTTPException(403, "Чтение локальных путей отключено на этом сервере")
-        return _run(service.analyze_folder, req.path)
+        return stamped(_run(service.analyze_folder, req.path))
 
     @app.post("/api/folder-state")
     def folder_state(req: PathRequest) -> dict:

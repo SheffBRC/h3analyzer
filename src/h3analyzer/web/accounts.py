@@ -149,6 +149,18 @@ class Store:
             m = s.scalar(select(Match).where(Match.id == mid, Match.user_id == uid))
             return (m.title, m.blob) if m else None
 
+    def replace(self, uid: int, mid: int, meta: dict, blob: bytes) -> bool:
+        with self._lock:
+            n, total = self.usage(uid)
+            with self.sessions.begin() as s:
+                m = s.scalar(select(Match).where(Match.id == mid, Match.user_id == uid))
+                if not m:
+                    return False
+                if total - m.size + len(blob) > self.cfg.max_bytes:
+                    raise QuotaError("кабинет переполнен: удалите старые партии")
+                m.meta, m.size, m.blob = json.dumps(meta, ensure_ascii=False), len(blob), blob
+                return True
+
     def rename(self, uid: int, mid: int, title: str) -> bool:
         with self.sessions.begin() as s:
             m = s.scalar(select(Match).where(Match.id == mid, Match.user_id == uid))

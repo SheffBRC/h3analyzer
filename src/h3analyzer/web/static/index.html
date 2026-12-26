@@ -337,7 +337,7 @@ async function dirTick(first) {
   }
   if (j.need) throw new Error("сервер не принял все файлы, повторю через минуту");
   const had = !first && DATA ? DATA.meta.files : null;
-  DATA = j; $("results").classList.remove("hidden"); $("status").innerHTML = ""; render(!first);
+  DATA = j; $("results").classList.remove("hidden"); $("status").innerHTML = ""; render(!first); updateSaveRow();
   w.sig = sig;
   const note = had !== null && j.meta.files > had ? `+${j.meta.files - had} новых сейв(ов), графики обновлены` : "графики обновлены";
   return `проверено ${hhmm()} · файлов в папке: ${files.length} · ${note}`;
@@ -360,7 +360,7 @@ async function watchTick(first = false) {
       const j = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(j.detail || ("Ошибка сервера " + r.status));
       const had = !first && DATA ? DATA.meta.files : null;
-      DATA = j; $("results").classList.remove("hidden"); $("status").innerHTML = ""; render(!first);
+      DATA = j; $("results").classList.remove("hidden"); $("status").innerHTML = ""; render(!first); updateSaveRow();
       watch.sig = sj.signature;
       note = had !== null && j.meta.files > had ? `+${j.meta.files - had} новых сейв(ов), графики обновлены` : "графики обновлены";
     }
@@ -716,7 +716,7 @@ function renderAccount() {
   $("acct").innerHTML = u
     ? `${u.picture ? `<img src="${esc(u.picture)}" alt="" referrerpolicy="no-referrer">` : ""}<span>${esc(u.name || u.email)}</span><button id="logoutBtn">Выйти</button>`
     : `<div id="gsiBtn"></div>`;
-  if (u) $("logoutBtn").onclick = async () => { await api("POST", "/api/auth/logout"); ME = {user: null}; savedId = null; await afterAuth(); };
+  if (u) $("logoutBtn").onclick = async () => { await api("POST", "/api/auth/logout"); ME = {user: null}; savedId = null; savedSig = null; await afterAuth(); };
   else if (window.google && google.accounts && google.accounts.id)
     google.accounts.id.renderButton($("gsiBtn"), {theme: "filled_black", size: "medium", shape: "rectangular", text: "signin_with", locale: "ru"});
 }
@@ -724,7 +724,7 @@ function renderAccount() {
 async function renderCabinet(msg) {
   const body = $("cabinetBody"), u = ME && ME.user;
   if (!u) {
-    body.innerHTML = `<div class="note">Войдите через Google, чтобы сохранять разобранные партии, возвращаться к ним позже и скачивать их в компактном формате <code>.h3a</code> (около 50 КБ вместо десятков МБ сейвов). Хранятся только результаты анализа, сами сейвы не сохраняются. Google передаёт идентификатор аккаунта, почту, имя и аватар. Подробнее: <a href="/privacy">политика конфиденциальности</a>.</div><div id="gsiBtn2" style="margin-top:12px"></div>`;
+    body.innerHTML = `<div class="note">Войдите через Google, чтобы сохранять разобранные партии, возвращаться к ним позже и скачивать их в компактном формате <code>.h3a</code> (около 50 КБ вместо десятков МБ сейвов). Сохранить можно партию, которую вы только что разобрали здесь (в том числе во время онлайн-наблюдения). Хранятся только результаты анализа, сами сейвы не сохраняются. Google передаёт идентификатор аккаунта, почту, имя и аватар. Подробнее: <a href="/privacy">политика конфиденциальности</a>.</div><div id="gsiBtn2" style="margin-top:12px"></div>`;
     if (window.google && google.accounts && google.accounts.id)
       google.accounts.id.renderButton($("gsiBtn2"), {theme: "filled_black", size: "large", shape: "rectangular", text: "signin_with", locale: "ru"});
     return;
@@ -737,16 +737,10 @@ async function renderCabinet(msg) {
       <td>${Math.max(1, Math.round(m.size / 1024))} КБ</td>
       <td class="acts"><button data-act="open">Открыть</button><button data-act="rename">Имя</button><a href="/api/matches/${m.id}/download">.h3a</a><button data-act="delete">Удалить</button></td></tr>`).join("");
   body.innerHTML = `<div class="cabtop"><div class="note">Партий: <b>${q.matches}</b> из ${q.max_matches} · занято ${mb(q.bytes)} из ${mb(q.max_bytes)} МБ</div>
-      <div><label><input type="file" id="h3aInput" accept=".h3a" class="hidden"><button id="h3aImport">Загрузить .h3a</button></label></div></div>
+      </div>
     ${msg ? `<div class="msg warn">${esc(msg)}</div>` : ""}
     ${data.matches.length ? `<table class="mtable"><thead><tr><th>Партия</th><th>Игроки</th><th>Дней</th><th>Сохранена</th><th>Размер</th><th></th></tr></thead><tbody>${rows}</tbody></table>`
-                          : `<div class="note" style="margin-top:12px">Пока пусто. Разберите партию и нажмите «Сохранить в кабинет».</div>`}`;
-  $("h3aImport").onclick = () => $("h3aInput").click();
-  $("h3aInput").onchange = async e => {
-    const f = e.target.files[0]; if (!f) return;
-    const fd = new FormData(); fd.append("file", f, f.name);
-    try { await api("POST", "/api/matches/import", fd); await renderCabinet(); } catch (err) { await renderCabinet(err.message); }
-  };
+                          : `<div class="note" style="margin-top:12px">Пока пусто. Разберите партию и нажмите «Сохранить в кабинет» (кнопка под блоком статистики).</div>`}`;
 }
 $("cabinetBody").addEventListener("click", async e => {
   const el = e.target.closest("[data-act]"); if (!el) return;
@@ -757,22 +751,28 @@ $("cabinetBody").addEventListener("click", async e => {
       const t = prompt("Новое название партии:", el.closest("tr").querySelector(".title").textContent);
       if (t && t.trim()) { await api("PATCH", `/api/matches/${id}`, {title: t.trim()}); await renderCabinet(); }
     } else if (act === "delete") {
-      if (confirm("Удалить партию из кабинета? Это действие нельзя отменить.")) { await api("DELETE", `/api/matches/${id}`); if (savedId === id) savedId = null; await renderCabinet(); updateSaveRow(); }
+      if (confirm("Удалить партию из кабинета? Это действие нельзя отменить.")) { await api("DELETE", `/api/matches/${id}`); if (savedId === id) { savedId = null; savedSig = null; } await renderCabinet(); updateSaveRow(); }
     }
   } catch (err) { await renderCabinet(err.message); }
 });
 
+let savedSig = null;   // stamp of the analysis that is already stored (savedId)
 function updateSaveRow() {
-  const show = !!(ME && ME.user && DATA && DATA.details);
-  $("saveRow").classList.toggle("hidden", !show);
-  $("saveBtn").disabled = !!savedId; $("saveBtn").textContent = savedId ? "Сохранено ✓" : "Сохранить в кабинет";
+  // saving is offered only for a fresh analysis that carries the server's stamp (not for opened .h3a / cabinet matches)
+  const can = !!(ME && ME.user && DATA && DATA.stamp);
+  $("saveRow").classList.toggle("hidden", !can);
+  if (!can) return;
+  const same = savedId && savedSig === DATA.stamp.sig;
+  $("saveBtn").disabled = !!same;
+  $("saveBtn").textContent = same ? "Сохранено ✓" : savedId ? "Обновить в кабинете" : "Сохранить в кабинет";
   $("saveTitle").classList.toggle("hidden", !!savedId);
 }
 $("saveBtn").onclick = async () => {
   $("saveMsg").textContent = "Сохраняю…";
   try {
-    const r = await api("POST", "/api/matches", {title: $("saveTitle").value.trim(), result: DATA});
-    savedId = r.id; $("saveMsg").textContent = ""; updateSaveRow(); await renderCabinet();
+    const r = savedId ? await api("PUT", `/api/matches/${savedId}`, {stamp: DATA.stamp})
+                      : await api("POST", "/api/matches", {title: $("saveTitle").value.trim(), stamp: DATA.stamp});
+    savedId = r.id; savedSig = DATA.stamp.sig; $("saveMsg").textContent = ""; updateSaveRow(); await renderCabinet();
   } catch (e) { $("saveMsg").textContent = e.message; }
 };
 
@@ -795,7 +795,7 @@ async function run(promise, n, keepSaved = false) {
     const j = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error(j.detail || ("Ошибка сервера " + r.status));
     $("status").innerHTML = "";
-    savedId = keepSaved && j.saved_id ? j.saved_id : null;
+    savedId = keepSaved && j.saved_id ? j.saved_id : null; savedSig = null;
     DATA = j; render(); updateSaveRow();
   } catch (e) { showError(e.message); }
 }
