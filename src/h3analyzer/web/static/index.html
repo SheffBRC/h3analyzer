@@ -44,6 +44,20 @@
     border-bottom:1px solid var(--line); text-shadow:0 1px 0 #000; }
   .note { font-size:13px; color:var(--mute); font-style:italic; }
   .hint { color:var(--mute); font-size:13px; margin-top:12px; }
+  .acct { position:absolute; right:18px; top:12px; display:flex; align-items:center; gap:10px; font-size:13px; color:var(--ink); }
+  .acct img { width:30px; height:30px; border-radius:50%; border:1px solid var(--gold-dark); }
+  .acct button { padding:4px 10px; font-size:12px; }
+  header { position:relative; }
+  .mtable { width:100%; border-collapse:collapse; margin-top:10px; font-size:14px; }
+  .mtable th { text-align:left; font:600 11px var(--serif); letter-spacing:.1em; text-transform:uppercase; color:var(--gold); border-bottom:1px solid var(--line); padding:6px 8px; }
+  .mtable td { padding:8px; border-bottom:1px solid rgba(90,67,37,.45); vertical-align:middle; }
+  .mtable tr:hover td { background:rgba(217,174,76,.06); }
+  .mtable .acts { white-space:nowrap; text-align:right; }
+  .mtable .acts button, .mtable .acts a { font:600 12px var(--body); padding:3px 9px; margin-left:4px; }
+  .mtable .acts a { display:inline-block; color:var(--ink); border:1px solid var(--gold-dark); border-radius:3px; text-decoration:none; background:linear-gradient(#5a3f20,#3a2713 55%,#2d1e0f); }
+  .mtable .title { color:var(--gold2); cursor:pointer; font-weight:600; }
+  .mtable .title:hover { text-decoration:underline; }
+  .cabtop { display:flex; gap:12px; align-items:center; justify-content:space-between; flex-wrap:wrap; }
   .hidden { display:none; }
   code { background:var(--inset); border:1px solid var(--line); border-radius:3px; padding:0 5px; color:var(--gold2); font-size:12px; }
 
@@ -160,11 +174,12 @@
 </head>
 <body>
 <header>
+  <div id="acct" class="acct hidden"></div>
   <h1>h3analyzer<small>Heroes of Might and Magic III · HotA</small></h1>
   <p>Анализ автосохранений: экономика, армия, города, герои и индекс преимущества по дням</p>
 </header>
 <nav class="tabs" id="tabs">
-  <a href="#load">Загрузка</a><a href="#indexCard" class="res-tab hidden">Индекс</a><a href="#charts" class="res-tab hidden">Графики</a><a href="#chronicleCard" class="res-tab hidden">Хроника</a><a href="#daySection" class="res-tab hidden">Срез дня</a>
+  <a href="#load">Загрузка</a><a href="#cabinet" id="tabCabinet" class="hidden">Кабинет</a><a href="#indexCard" class="res-tab hidden">Индекс</a><a href="#charts" class="res-tab hidden">Графики</a><a href="#chronicleCard" class="res-tab hidden">Хроника</a><a href="#daySection" class="res-tab hidden">Срез дня</a>
 </nav>
 <main>
   <section class="card" id="load">
@@ -174,9 +189,9 @@
         <button id="pickFiles">Выбрать файлы</button>
         <button id="pickFolder">Выбрать папку</button>
       </div>
-      <input id="fileInput" type="file" multiple accept=".GM1,.GM2,.GM3,.GM4,.GM5,.GM6,.GM7,.GM8,.CGM,.zip,.gm1,.gm2,.gm3,.gm4,.gm5,.gm6,.gm7,.gm8,.cgm" class="hidden">
+      <input id="fileInput" type="file" multiple accept=".h3a,.GM1,.GM2,.GM3,.GM4,.GM5,.GM6,.GM7,.GM8,.CGM,.zip,.gm1,.gm2,.gm3,.gm4,.gm5,.gm6,.gm7,.gm8,.cgm" class="hidden">
       <input id="folderInput" type="file" webkitdirectory class="hidden">
-      <div class="hint">Нужна папка партии, где автосейвы названы <code>111.GM1, 112.GM1 …</code> (месяц-неделя-день). Файлы разбираются в памяти и нигде не сохраняются.</div>
+      <div class="hint">Можно открыть и файл <code>.h3a</code>. Нужна папка партии, где автосейвы названы <code>111.GM1, 112.GM1 …</code> (месяц-неделя-день). Файлы разбираются в памяти и нигде не сохраняются.</div>
     </div>
     <div id="localBox" class="row hidden" style="margin-top:14px">
       <input id="localPath" type="text" placeholder="…или путь к папке на этом компьютере">
@@ -190,8 +205,15 @@
     <div id="status"></div>
   </section>
 
+  <section class="card hidden" id="cabinet">
+    <h2>Личный кабинет</h2>
+    <div id="cabinetBody"></div>
+  </section>
+
   <div id="results" class="hidden">
-    <section class="card"><div class="stats" id="stats"></div><div id="warnings"></div></section>
+    <section class="card"><div class="stats" id="stats"></div><div id="warnings"></div>
+      <div id="saveRow" class="row hidden" style="margin-top:14px"><input type="text" id="saveTitle" placeholder="Название партии (необязательно)" maxlength="100" style="min-width:280px"><button id="saveBtn" class="primary">Сохранить в кабинет</button><span id="saveMsg" class="note"></span></div>
+    </section>
 
     <section class="card" id="indexCard">
       <h2>Индекс преимущества v1 — вероятность победы</h2>
@@ -271,6 +293,7 @@ function walk(entry) {
 if (window.showDirectoryPicker) $("dirBox").classList.remove("hidden");
 fetch("/api/config").then(r => r.json()).then(c => {
   if (c.allow_local_path) $("localBox").classList.remove("hidden");
+  if (c.accounts && c.accounts.enabled) initAccounts(c.accounts);
 });
 $("localGo").onclick = () => run(fetch("/api/analyze-path", {
   method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({path:$("localPath").value.trim()})}));
@@ -506,7 +529,7 @@ function renderChronicle() {
   const byDay = new Map();
   evs.forEach(e => (byDay.get(e.day) || byDay.set(e.day, []).get(e.day)).push(e));
   $("chronicle").innerHTML = [...byDay].map(([day, list]) => `<div class="evday" data-day="${day}">день ${day} <span>${esc(list[0].label)}</span><a href="#daySection" data-go="${day}">срез дня →</a></div>` +
-    list.map(e => `<div class="ev imp${e.importance}" style="--pc:${COLORS[e.player] || "#999"}"><i>${EV_ICON[e.kind] || "•"}</i><div>${esc(e.text)}</div></div>`).join("")).join("");
+    list.map(e => `<div class="ev imp${(+e.importance) | 0}" style="--pc:${COLORS[e.player] || "#999"}"><i>${EV_ICON[e.kind] || "•"}</i><div>${esc(e.text)}</div></div>`).join("")).join("");
   hilightChronicle();
 }
 function hilightChronicle() {
@@ -651,7 +674,108 @@ $("mapRoutes").addEventListener("click", e => { const b = e.target.closest("butt
 $("mapLayers").addEventListener("click", e => { const b = e.target.closest("button[data-layer]"); if (b) { mapLayers[b.dataset.layer] = !mapLayers[b.dataset.layer]; drawMap(); } });
 $("mapLevels").addEventListener("click", e => { const b = e.target.closest("button[data-lv]"); if (b) { mapLevel = +b.dataset.lv; drawMap(); } });
 
+// ---- accounts: Google sign-in and the personal cabinet --------------------------------------------
+let ME = null, ACC = null, savedId = null;
+async function api(method, url, body) {
+  const opt = {method, headers: {"X-H3A-Request": "1"}};
+  if (body instanceof FormData) opt.body = body;
+  else if (body !== undefined) { opt.headers["Content-Type"] = "application/json"; opt.body = JSON.stringify(body); }
+  const r = await fetch(url, opt), j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.detail || ("Ошибка " + r.status));
+  return j;
+}
+const mb = n => (n / 1048576).toFixed(n < 1048576 * 10 ? 2 : 1);
+
+function loadGoogle() {
+  return new Promise(res => {
+    if (window.google && google.accounts && google.accounts.id) return res(true);
+    const el = document.createElement("script"); el.src = "https://accounts.google.com/gsi/client"; el.async = true;
+    el.onload = () => res(true); el.onerror = () => res(false); document.head.appendChild(el);
+  });
+}
+async function onGoogleCredential(resp) {
+  try { ME = await api("POST", "/api/auth/google", {credential: resp.credential}); await afterAuth(); }
+  catch (e) { $("cabinetBody").insertAdjacentHTML("afterbegin", `<div class="msg err">${esc(e.message)}</div>`); }
+}
+async function initAccounts(acc) {
+  ACC = acc;
+  $("acct").classList.remove("hidden"); $("cabinet").classList.remove("hidden"); $("tabCabinet").classList.remove("hidden");
+  const ok = await loadGoogle();
+  if (ok) google.accounts.id.initialize({client_id: acc.client_id, callback: onGoogleCredential, auto_select: false, ux_mode: "popup"});
+  else $("cabinetBody").innerHTML = `<div class="msg warn">Не удалось загрузить вход через Google (accounts.google.com недоступен).</div>`;
+  try { ME = await api("GET", "/api/me"); } catch (e) { ME = {user: null}; }
+  await afterAuth();
+}
+async function afterAuth() { renderAccount(); await renderCabinet(); updateSaveRow(); }
+
+function renderAccount() {
+  const u = ME && ME.user;
+  $("acct").innerHTML = u
+    ? `${u.picture ? `<img src="${esc(u.picture)}" alt="" referrerpolicy="no-referrer">` : ""}<span>${esc(u.name || u.email)}</span><button id="logoutBtn">Выйти</button>`
+    : `<div id="gsiBtn"></div>`;
+  if (u) $("logoutBtn").onclick = async () => { await api("POST", "/api/auth/logout"); ME = {user: null}; savedId = null; await afterAuth(); };
+  else if (window.google && google.accounts && google.accounts.id)
+    google.accounts.id.renderButton($("gsiBtn"), {theme: "filled_black", size: "medium", shape: "rectangular", text: "signin_with", locale: "ru"});
+}
+
+async function renderCabinet(msg) {
+  const body = $("cabinetBody"), u = ME && ME.user;
+  if (!u) {
+    body.innerHTML = `<div class="note">Войдите через Google, чтобы сохранять разобранные партии, возвращаться к ним позже и скачивать их в компактном формате <code>.h3a</code> (около 50 КБ вместо десятков МБ сейвов). Хранятся только результаты анализа, сами сейвы не сохраняются.</div><div id="gsiBtn2" style="margin-top:12px"></div>`;
+    if (window.google && google.accounts && google.accounts.id)
+      google.accounts.id.renderButton($("gsiBtn2"), {theme: "filled_black", size: "large", shape: "rectangular", text: "signin_with", locale: "ru"});
+    return;
+  }
+  let data;
+  try { data = await api("GET", "/api/matches"); } catch (e) { body.innerHTML = `<div class="msg err">${esc(e.message)}</div>`; return; }
+  const q = data.quota;
+  const rows = data.matches.map(m => `<tr data-id="${m.id}"><td><span class="title" data-act="open">${esc(m.title)}</span></td>
+      <td>${esc((m.players || []).join(" · "))}</td><td>${m.days ?? "—"}</td><td>${esc(new Date(m.created).toLocaleString("ru-RU", {dateStyle: "short", timeStyle: "short"}))}</td>
+      <td>${Math.max(1, Math.round(m.size / 1024))} КБ</td>
+      <td class="acts"><button data-act="open">Открыть</button><button data-act="rename">Имя</button><a href="/api/matches/${m.id}/download">.h3a</a><button data-act="delete">Удалить</button></td></tr>`).join("");
+  body.innerHTML = `<div class="cabtop"><div class="note">Партий: <b>${q.matches}</b> из ${q.max_matches} · занято ${mb(q.bytes)} из ${mb(q.max_bytes)} МБ</div>
+      <div><label><input type="file" id="h3aInput" accept=".h3a" class="hidden"><button id="h3aImport">Загрузить .h3a</button></label></div></div>
+    ${msg ? `<div class="msg warn">${esc(msg)}</div>` : ""}
+    ${data.matches.length ? `<table class="mtable"><thead><tr><th>Партия</th><th>Игроки</th><th>Дней</th><th>Сохранена</th><th>Размер</th><th></th></tr></thead><tbody>${rows}</tbody></table>`
+                          : `<div class="note" style="margin-top:12px">Пока пусто. Разберите партию и нажмите «Сохранить в кабинет».</div>`}`;
+  $("h3aImport").onclick = () => $("h3aInput").click();
+  $("h3aInput").onchange = async e => {
+    const f = e.target.files[0]; if (!f) return;
+    const fd = new FormData(); fd.append("file", f, f.name);
+    try { await api("POST", "/api/matches/import", fd); await renderCabinet(); } catch (err) { await renderCabinet(err.message); }
+  };
+}
+$("cabinetBody").addEventListener("click", async e => {
+  const el = e.target.closest("[data-act]"); if (!el) return;
+  const id = +el.closest("tr").dataset.id, act = el.dataset.act;
+  try {
+    if (act === "open") { await run(fetch(`/api/matches/${id}`), 0, true); $("indexCard").scrollIntoView({behavior: "smooth"}); }
+    else if (act === "rename") {
+      const t = prompt("Новое название партии:", el.closest("tr").querySelector(".title").textContent);
+      if (t && t.trim()) { await api("PATCH", `/api/matches/${id}`, {title: t.trim()}); await renderCabinet(); }
+    } else if (act === "delete") {
+      if (confirm("Удалить партию из кабинета? Это действие нельзя отменить.")) { await api("DELETE", `/api/matches/${id}`); if (savedId === id) savedId = null; await renderCabinet(); updateSaveRow(); }
+    }
+  } catch (err) { await renderCabinet(err.message); }
+});
+
+function updateSaveRow() {
+  const show = !!(ME && ME.user && DATA && DATA.details);
+  $("saveRow").classList.toggle("hidden", !show);
+  $("saveBtn").disabled = !!savedId; $("saveBtn").textContent = savedId ? "Сохранено ✓" : "Сохранить в кабинет";
+  $("saveTitle").classList.toggle("hidden", !!savedId);
+}
+$("saveBtn").onclick = async () => {
+  $("saveMsg").textContent = "Сохраняю…";
+  try {
+    const r = await api("POST", "/api/matches", {title: $("saveTitle").value.trim(), result: DATA});
+    savedId = r.id; $("saveMsg").textContent = ""; updateSaveRow(); await renderCabinet();
+  } catch (e) { $("saveMsg").textContent = e.message; }
+};
+
 function upload(files) {
+  const h3 = files.find(f => /\.h3a$/i.test(f.name));
+  if (h3) { const fd = new FormData(); fd.append("file", h3, h3.name); return run(fetch("/api/open-h3a", {method: "POST", body: fd}), 0, true); }
   const saves = files.filter(f => /\.(gm\d|cgm|zip)$/i.test(f.name));
   if (!saves.length) return showError("Среди выбранных файлов нет сейвов (.GM1…) или .zip");
   const fd = new FormData();
@@ -659,7 +783,7 @@ function upload(files) {
   run(fetch("/api/analyze", {method:"POST", body:fd}), saves.length);
 }
 
-async function run(promise, n) {
+async function run(promise, n, keepSaved = false) {
   if (watch) watchStop();  // a manual analysis replaces live watching
   $("status").innerHTML = `<div class="msg"><span class="spin"></span>Разбираю${n ? " " + n + " файл(ов)" : ""}…</div>`;
   $("results").classList.add("hidden");
@@ -668,7 +792,8 @@ async function run(promise, n) {
     const j = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error(j.detail || ("Ошибка сервера " + r.status));
     $("status").innerHTML = "";
-    DATA = j; render();
+    savedId = keepSaved && j.saved_id ? j.saved_id : null;
+    DATA = j; render(); updateSaveRow();
   } catch (e) { showError(e.message); }
 }
 function showError(m) { $("status").innerHTML = `<div class="msg err">${esc(m)}</div>`; }

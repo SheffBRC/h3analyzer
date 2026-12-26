@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import logging
 import os
 from pathlib import Path
 
@@ -12,7 +13,7 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from . import service, sessions
+from . import account_routes, accounts, h3a, service, sessions
 
 STATIC = Path(__file__).parent / "static"
 
@@ -21,7 +22,8 @@ class PathRequest(BaseModel):
     path: str
 
 
-def create_app(allow_local_path: bool | None = None) -> FastAPI:
+def create_app(allow_local_path: bool | None = None, accounts_cfg: accounts.AccountsConfig | None = None,
+               google_verify=None) -> FastAPI:
     """``allow_local_path``: let the client name a folder on the server's disk.
 
     Only safe when the server runs on the user's own machine (loopback), so it is
@@ -31,6 +33,13 @@ def create_app(allow_local_path: bool | None = None) -> FastAPI:
         allow_local_path = os.environ.get("H3_ALLOW_LOCAL_PATH") == "1"
     app = FastAPI(title="h3analyzer", version="0.1.0")
     app.add_middleware(GZipMiddleware, minimum_size=1000)  # day snapshots are verbose JSON
+    acc = accounts_cfg if accounts_cfg is not None else accounts.AccountsConfig.from_env()
+    if acc.enabled:
+        try:
+            account_routes.register(app, acc, google_verify or account_routes.verify_google_token)
+        except Exception as e:  # e.g. an unreachable database: the analyser itself must keep working
+            logging.getLogger("uvicorn.error").error("accounts disabled, the database is not usable: %s", e)
+            acc = accounts.AccountsConfig()
 
     @app.get("/api/health")
     def health() -> dict:
@@ -42,7 +51,17 @@ def create_app(allow_local_path: bool | None = None) -> FastAPI:
             "allow_local_path": allow_local_path,
             "max_files": service.MAX_FILES,
             "max_file_mb": service.MAX_FILE_BYTES // (1024 * 1024),
+            "accounts": {"enabled": acc.enabled, "client_id": acc.client_id if acc.enabled else None,
+                         "max_matches": acc.max_matches},
         }
+
+    @app.post("/api/open-h3a")
+    async def open_h3a(file: UploadFile = File(...)) -> dict:
+        """View an .h3a file (e.g. one shared by a friend) without an account; nothing is stored."""
+        try:
+            return h3a.unpack(await file.read(h3a.MAX_FILE + 1))[1]
+        except h3a.H3AError as e:
+            raise HTTPException(400, str(e)) from e
 
     @app.post("/api/analyze")
     async def analyze_uploads(files: list[UploadFile] = File(...)) -> dict:
