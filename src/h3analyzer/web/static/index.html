@@ -142,6 +142,16 @@
   .layers button.on { opacity:1; border-color:var(--gold2); color:var(--gold2); }
   .layers i { font-style:normal; margin-right:5px; }
   #mapLevels button.on { border-color:var(--gold2); color:var(--gold2); box-shadow:0 0 10px rgba(217,174,76,.4); }
+  #mapChart { height:600px; }
+  .mapdaybar { display:none; position:static; margin:0 0 8px; }
+  #mapBox.full { position:fixed; inset:0; z-index:1000; display:flex; flex-direction:column; padding:12px 16px; overflow:auto;
+    background:radial-gradient(ellipse at 50% -10%, #4a3018 0%, transparent 60%), var(--wood); }
+  #mapBox:fullscreen { display:flex; flex-direction:column; padding:12px 16px; overflow:auto; background:radial-gradient(ellipse at 50% -10%, #4a3018 0%, transparent 60%), var(--wood); }
+  #mapBox:-webkit-full-screen { display:flex; flex-direction:column; padding:12px 16px; overflow:auto; background:var(--wood); }
+  #mapBox:-webkit-full-screen .mapdaybar { display:flex; }
+  #mapBox:-webkit-full-screen #mapChart { flex:1 1 auto; height:auto; min-height:320px; margin-bottom:8px; }
+  #mapBox.full .mapdaybar, #mapBox:fullscreen .mapdaybar { display:flex; }
+  #mapBox.full #mapChart, #mapBox:fullscreen #mapChart { flex:1 1 auto; height:auto; min-height:320px; margin-bottom:8px; }
   #mapChart { border:1px solid var(--line); border-radius:3px; background:rgba(0,0,0,.25); margin-bottom:14px; }
   @media (max-width:700px) { .res { grid-template-columns:repeat(2,1fr) !important; }
   }
@@ -207,10 +217,11 @@
       <div class="note">Ресурсы, города, герои, армии, артефакты и заклинания на выбранный день. День можно выбрать ползунком, стрелками ← → на клавиатуре или кликом по любому графику; выбранный день отмечен на графиках золотой линией. Названия игровых объектов — на английском (как в таблицах игры).</div>
       <div class="daybar"><button id="dayPrev">←</button><input type="range" id="daySlider" min="0" max="0" value="0"><button id="dayNext">→</button><b id="dayLabel"></b></div>
       <div id="mapBox">
-        <div class="maptools"><div class="maplegend" id="mapLegend"></div><div id="mapLevels" class="row"></div></div>
+        <div class="maptools"><div class="maplegend" id="mapLegend"></div><div class="row"><div id="mapLevels" class="row"></div><button id="mapFull" title="Esc — выйти">⛶ На весь экран</button></div></div>
+        <div class="daybar mapdaybar"><button id="mapPrev">←</button><input type="range" id="mapSlider" min="0" max="0" value="0"><button id="mapNext">→</button><b id="mapDayLabel"></b></div>
         <div id="mapLayers" class="layers"></div>
         <div id="mapRoutes" class="layers" style="align-items:center"></div>
-        <div id="mapChart" style="height:600px"></div>
+        <div id="mapChart"></div>
         <div class="note" id="mapNote"></div>
       </div>
       <div id="dayBody"></div>
@@ -381,7 +392,7 @@ function setDay(i, byUser = true) {
   const n = DATA.details.length;
   selDay = Math.max(0, Math.min(n - 1, i));
   if (byUser) followLatest = selDay === n - 1;
-  $("daySlider").value = selDay;
+  $("daySlider").value = selDay; $("mapSlider").value = selDay;
   renderDay();
   markDay();
 }
@@ -442,7 +453,7 @@ function playerHtml(p, heroesOk, prev) {
 function renderDay() {
   const d = DATA.details[selDay], pd = selDay > 0 ? DATA.details[selDay - 1] : null;
   const prevOf = c => pd ? pd.players.find(x => x.color === c) : null;
-  $("dayLabel").textContent = `день ${d.day} (${d.label}) · ${selDay + 1} из ${DATA.details.length}`;
+  $("dayLabel").textContent = $("mapDayLabel").textContent = `день ${d.day} (${d.label}) · ${selDay + 1} из ${DATA.details.length}`;
   const open = new Set([...document.querySelectorAll("#dayBody details[open] > summary")].map(e => e.textContent));
   $("dayBody").innerHTML = `<div class="players">${d.players.map(p => playerHtml(p, d.heroes_available, prevOf(p.color))).join("")}</div>`;
   document.querySelectorAll("#dayBody details").forEach(e => { if (open.has(e.firstChild.textContent)) e.open = true; });
@@ -453,10 +464,36 @@ function renderDay() {
 function initDay(reset) {
   const n = DATA.details.length;
   if (reset) followLatest = true;  // a freshly loaded match starts at its latest day
-  $("daySlider").max = n - 1;
+  $("daySlider").max = $("mapSlider").max = n - 1;
   setDay(followLatest || selDay >= n ? n - 1 : selDay, false);
 }
 $("daySlider").oninput = e => setDay(+e.target.value);
+$("mapSlider").oninput = e => setDay(+e.target.value);
+$("mapPrev").onclick = () => setDay(selDay - 1);
+$("mapNext").onclick = () => setDay(selDay + 1);
+
+// ---- full screen map: native Fullscreen API where available, a fixed overlay otherwise ----------
+const mapBox = $("mapBox");
+const isFull = () => !!(document.fullscreenElement || document.webkitFullscreenElement) || mapBox.classList.contains("full");
+function syncFull() {
+  const full = isFull();
+  $("mapFull").textContent = full ? "✕ Свернуть" : "⛶ На весь экран";
+  setTimeout(() => { const el = $("mapChart"); if (window.Plotly && el && el.data) Plotly.Plots.resize(el); }, 80);
+}
+function toggleMapFull() {
+  if (isFull()) {
+    mapBox.classList.remove("full");
+    if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen();
+    else if (document.webkitFullscreenElement && document.webkitExitFullscreen) document.webkitExitFullscreen();
+    return syncFull();
+  }
+  const req = mapBox.requestFullscreen || mapBox.webkitRequestFullscreen;
+  if (req) { Promise.resolve(req.call(mapBox)).catch(() => { mapBox.classList.add("full"); syncFull(); }); }
+  else { mapBox.classList.add("full"); syncFull(); }
+}
+$("mapFull").onclick = toggleMapFull;
+["fullscreenchange", "webkitfullscreenchange"].forEach(ev => document.addEventListener(ev, syncFull));
+document.addEventListener("keydown", e => { if (e.key === "Escape" && mapBox.classList.contains("full")) toggleMapFull(); });
 $("dayPrev").onclick = () => setDay(selDay - 1);
 $("dayNext").onclick = () => setDay(selDay + 1);
 
