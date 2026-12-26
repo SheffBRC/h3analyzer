@@ -41,7 +41,7 @@ def test_rejects_non_saves(client):
 
 def test_garbage_save_is_reported_not_crashing(client):
     r = client.post("/api/analyze", files=[("files", ("111.GM1", b"not a save at all"))])
-    assert r.status_code == 400 and "разобрать" in r.json()["detail"]
+    assert r.status_code == 400 and r.json()["detail"]["code"] == "none_parsed"
 
 
 @needs_saves
@@ -65,7 +65,7 @@ def test_upload_zip_and_mixed_garbage(client):
     r = client.post("/api/analyze", files=[("files", ("match.zip", buf.getvalue())), ("files", ("readme.md", b"x"))])
     assert r.status_code == 200
     j = r.json()
-    assert j["meta"]["files"] == 5 and any("readme.md" in w for w in j["warnings"])
+    assert j["meta"]["files"] == 5 and any(w["code"] == "skipped_file" and "readme.md" in str(w["args"]) for w in j["warnings"])
 
 
 @needs_saves
@@ -74,7 +74,7 @@ def test_custom_names_become_a_sequence(client):
     assert r.status_code == 200
     j = r.json()
     assert sorted({x["day"] for x in j["rows"]}) == [1, 2, 3, 4]
-    assert any("NNN.GMk" in w for w in j["warnings"])
+    assert any(w["code"] == "custom_names" for w in j["warnings"])
 
 
 @needs_saves
@@ -110,7 +110,7 @@ def test_hotseat_heroes_are_decoded(client):
     r = _upload_folder(client, "2026.09.18 21;43 JO-com-3.1", n=12)
     assert r.status_code == 200, r.text
     j = r.json()
-    assert not any("массив героев" in w for w in j["warnings"]) and j["heroes_available"]
+    assert not any(w["code"] == "heroes_missing" for w in j["warnings"]) and j["heroes_available"]
     assert j["weights"]["army"] > 0 and j["weights"]["heroes"] > 0
     last = j["details"][-1]["players"]
     assert all(p["heroes"] for p in last)
@@ -132,7 +132,7 @@ def test_unreadable_heroes_degrade_gracefully(client):
     r = _upload_folder(client, "2025.09.19 20;21 JO Community 2.1")
     assert r.status_code == 200, r.text
     j = r.json()
-    assert any("массив героев" in w for w in j["warnings"]) and not j["heroes_available"]
+    assert any(w["code"] == "heroes_missing" for w in j["warnings"]) and not j["heroes_available"]
     assert max(x["income_gold"] for x in j["rows"]) > 0  # economy is still analysed
     assert j["weights"]["army"] == 0 and j["weights"]["heroes"] == 0  # no data -> no weight
 
@@ -237,15 +237,15 @@ def test_analysis_contains_map_and_events(client):
     m = r["details"][-1]["map"]
     assert m["towns"] and m["mines"] and all(0 <= t["x"] < 256 and t["z"] in (0, 1) for t in m["towns"])
     assert all(h["x"] >= 0 for h in m["heroes"])  # unknown positions are dropped, never plotted at (-1, -1)
-    assert isinstance(r["events"], list) and all({"day", "kind", "importance", "text"} <= e.keys() for e in r["events"])
+    assert isinstance(r["events"], list) and all({"day", "kind", "importance", "code", "args"} <= e.keys() for e in r["events"])
 
 
 def test_map_object_classification():
     from h3analyzer.save import MapObject
     from h3analyzer.web.mapobjects import classify
     mk = lambda cls, sub=0, name="x.def": MapObject(5, 5, 0, cls, sub, name)  # noqa: E731
-    assert classify(mk(54, 39, "avwnagx0.def")) == ("monster", "Охрана: Naga Queen")
-    assert classify(mk(79, 6, "avtgold0.def")) == ("resource", "Золото")
+    assert classify(mk(54, 39, "avwnagx0.def")) == ("monster", "Guard: Naga Queen")
+    assert classify(mk(79, 6, "avtgold0.def")) == ("resource", "Gold")
     assert classify(mk(5, 21, "ava0021.def")) == ("artifact", "Helm of Chaos")
     assert classify(mk(53)) is None and classify(mk(98)) is None  # mines/towns come with owners from their own records
     assert classify(mk(134, 0, "avlmtds3.def")) is None and classify(mk(140, 0, "grsmnt03.def")) is None  # scenery
@@ -300,5 +300,6 @@ def test_regions_and_clearing_events(client):
     r = client.post("/api/analyze", files=_files(8)).json()
     mo = r["map_objects"]
     assert mo["regions"] and all(0 <= o[6] < len(mo["regions"]) for o in mo["objects"] if o[6] >= 0)
-    guard_texts = [e["text"] for e in r["events"] if e["kind"] == "guard"]
-    assert guard_texts and any("в районе" in t for t in guard_texts)
+    guards = [e for e in r["events"] if e["kind"] == "guard"]
+    assert guards and all(e["code"] == "guards_defeated" for e in guards)
+    assert any(e["args"]["region"] for e in guards)

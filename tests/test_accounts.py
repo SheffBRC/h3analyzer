@@ -105,7 +105,7 @@ def test_quota_and_the_stamp_is_required(client):
     for i in range(3):
         assert client.post("/api/matches", json={"stamp": S()}, headers=H).status_code == 200
     r = client.post("/api/matches", json={"stamp": S()}, headers=H)
-    assert r.status_code == 409 and "лимит" in r.json()["detail"]
+    assert r.status_code == 409 and r.json()["detail"]["code"] == "quota_matches"
     assert client.post("/api/matches", content=b"not json", headers=H).status_code == 400
     assert client.post("/api/matches", json={"result": make_result()}, headers=H).status_code == 400  # no ready data accepted
     assert client.post("/api/matches", json={"stamp": {"blob": "AAAA", "ts": 1, "sig": "00"}}, headers=H).status_code == 400
@@ -119,7 +119,7 @@ def test_forged_stale_and_foreign_stamps_are_rejected(client):
     assert client.post("/api/matches", json={"stamp": S(secret="other-server")}, headers=H).status_code == 400
     old = S(now=1_000_000)                                           # more than two days old
     r = client.post("/api/matches", json={"stamp": old}, headers=H)
-    assert r.status_code == 400 and "устарел" in r.json()["detail"]
+    assert r.status_code == 400 and r.json()["detail"]["code"] == "stamp_stale"
     own = h3a.pack(make_result())[0]                                  # a valid .h3a someone made by hand: no signature
     import base64
     assert client.post("/api/matches", json={"stamp": {"blob": base64.b64encode(own).decode(), "ts": 1, "sig": "x"}}, headers=H).status_code == 400

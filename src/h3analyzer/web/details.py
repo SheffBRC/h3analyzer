@@ -15,7 +15,7 @@ def _army(stacks: list[Stack]) -> list[dict]:
 
 def _hero(h) -> dict:
     return {
-        "name": h.name or "(имя не сохранено)",
+        "name": h.name or "",
         "class": names.hero_class(h.hero_class),
         "level": h.level, "exp": h.experience, "mana": h.spell_points,
         "stats": {"attack": h.attack, "defense": h.defense, "power": h.spell_power, "knowledge": h.knowledge},
@@ -42,7 +42,7 @@ def _map(data: SaveData, heroes_ok: bool) -> dict:
     return {
         "towns": [{"x": t.x, "y": t.y, "z": t.z, "owner": own(t.owner), "name": t.name, "type": names.town_type(t.town_type)} for t in data.towns],
         "mines": [{"x": m.x, "y": m.y, "z": m.z, "owner": own(m.owner), "kind": RESOURCE_NAMES[m.kind]} for m in data.mines if m.kind != 100],
-        "heroes": [{"x": h.x, "y": h.y, "z": h.z, "owner": own(h.owner), "name": h.name or "(без имени)", "level": h.level}
+        "heroes": [{"x": h.x, "y": h.y, "z": h.z, "owner": own(h.owner), "name": h.name or "", "level": h.level}
                    for h in data.heroes if heroes_ok and h.owner < 8 and h.x >= 0 and h.on_map],
     }
 

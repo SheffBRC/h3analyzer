@@ -14,6 +14,7 @@ from fastapi.responses import Response
 from starlette.middleware.sessions import SessionMiddleware
 
 from . import h3a
+from .errors import fail
 from . import stamp as stamp_mod
 from .accounts import AccountsConfig, QuotaError, Store
 
@@ -41,13 +42,13 @@ def register(app: FastAPI, cfg: AccountsConfig, verify: Callable[[str, str], dic
 
     def need_csrf(request: Request) -> None:
         if request.headers.get(CSRF_HEADER) != "1":
-            raise HTTPException(403, "нет заголовка защиты запроса")
+            raise fail(403, "csrf")
 
     def current(request: Request, required: bool = True):
         uid = request.session.get("uid")
         user = store.get_user(uid) if uid else None
         if user is None and required:
-            raise HTTPException(401, "нужно войти через Google")
+            raise fail(401, "need_login")
         return user
 
     def quota(uid: int) -> dict:
@@ -64,10 +65,10 @@ def register(app: FastAPI, cfg: AccountsConfig, verify: Callable[[str, str], dic
             credential = (await request.json())["credential"]
             claims = verify(str(credential), cfg.client_id)
         except Exception:  # bad JSON, forged/expired token, wrong audience ...
-            raise HTTPException(401, "не удалось подтвердить вход через Google") from None
+            raise fail(401, "google_failed") from None
         email = str(claims.get("email", "")).lower()
         if cfg.allowed_emails and email not in cfg.allowed_emails:
-            raise HTTPException(403, "этот аккаунт не допущен")
+            raise fail(403, "account_not_allowed")
         user = store.upsert_user(str(claims["sub"]), email, str(claims.get("name", "")), str(claims.get("picture", "")))
         request.session.clear()
         request.session["uid"] = user.id
@@ -96,7 +97,7 @@ def register(app: FastAPI, cfg: AccountsConfig, verify: Callable[[str, str], dic
             title = title.strip() or str(meta.get("title", ""))
             return (blob, meta) if title == meta.get("title") else h3a.pack(result, title)
         except h3a.H3AError as e:
-            raise HTTPException(400, str(e)) from e
+            raise HTTPException(400, e.detail()) from e
 
     @app.post("/api/matches")
     async def save_match(request: Request) -> dict:
@@ -105,17 +106,17 @@ def register(app: FastAPI, cfg: AccountsConfig, verify: Callable[[str, str], dic
         user = current(request)
         raw = await request.body()
         if len(raw) > MAX_BODY:
-            raise HTTPException(413, "слишком большой запрос")
+            raise fail(413, "request_too_big")
         try:
             body = json.loads(raw)
             stamp, title = body["stamp"], str(body.get("title", ""))
         except (ValueError, KeyError, TypeError):
-            raise HTTPException(400, "нет подтверждения разбора: разберите партию заново") from None
+            raise fail(400, "stamp_missing") from None
         blob, meta = stamped_blob(stamp, title)
         try:
             mid = store.add_match(user.id, meta["title"], meta, blob)
         except QuotaError as e:
-            raise HTTPException(409, str(e)) from e
+            raise HTTPException(409, e.detail()) from e
         return {"id": mid, "title": meta["title"], "quota": quota(user.id)}
 
     @app.put("/api/matches/{mid}")
@@ -127,22 +128,22 @@ def register(app: FastAPI, cfg: AccountsConfig, verify: Callable[[str, str], dic
             body = json.loads(await request.body())
             stamp = body["stamp"]
         except (ValueError, KeyError, TypeError):
-            raise HTTPException(400, "нет подтверждения разбора: разберите партию заново") from None
+            raise fail(400, "stamp_missing") from None
         found = store.get_blob(user.id, mid)
         if found is None:
-            raise HTTPException(404, "партия не найдена")
+            raise fail(404, "match_not_found")
         blob, meta = stamped_blob(stamp, found[0])
         try:
             if not store.replace(user.id, mid, meta, blob):
-                raise HTTPException(404, "партия не найдена")
+                raise fail(404, "match_not_found")
         except QuotaError as e:
-            raise HTTPException(409, str(e)) from e
+            raise HTTPException(409, e.detail()) from e
         return {"id": mid, "title": found[0], "quota": quota(user.id)}
 
     def load(user, mid: int) -> tuple[str, bytes]:
         found = store.get_blob(user.id, mid)
         if found is None:
-            raise HTTPException(404, "партия не найдена")
+            raise fail(404, "match_not_found")
         return found
 
     @app.get("/api/matches/{mid}")
@@ -151,7 +152,7 @@ def register(app: FastAPI, cfg: AccountsConfig, verify: Callable[[str, str], dic
         try:
             return h3a.unpack(blob)[1] | {"saved_title": title, "saved_id": mid}
         except h3a.H3AError as e:
-            raise HTTPException(500, f"сохранённая партия повреждена: {e}") from e
+            raise fail(500, "match_corrupt", detail=e.message) from e
 
     @app.get("/api/matches/{mid}/download")
     def download_match(mid: int, request: Request) -> Response:
@@ -168,9 +169,9 @@ def register(app: FastAPI, cfg: AccountsConfig, verify: Callable[[str, str], dic
         try:
             title = str((await request.json())["title"]).strip()
         except (ValueError, KeyError, TypeError):
-            raise HTTPException(400, "нужно поле title") from None
+            raise fail(400, "bad_title") from None
         if not title or not store.rename(user.id, mid, title):
-            raise HTTPException(404 if title else 400, "партия не найдена" if title else "пустое название")
+            raise fail(404 if title else 400, "match_not_found" if title else "bad_title")
         return {"ok": True}
 
     @app.delete("/api/matches/{mid}")
@@ -178,7 +179,7 @@ def register(app: FastAPI, cfg: AccountsConfig, verify: Callable[[str, str], dic
         need_csrf(request)
         user = current(request)
         if not store.delete(user.id, mid):
-            raise HTTPException(404, "партия не найдена")
+            raise fail(404, "match_not_found")
         return {"ok": True, "quota": quota(user.id)}
 
     return store

@@ -16,10 +16,10 @@ from .. import creatures, names
 from ..save import PLAYER_COLORS, MapObject, SaveData
 
 KIND_LABEL = {
-    "monster": "Охраны", "artifact": "Артефакты", "resource": "Ресурсы", "treasure": "Сокровища",
-    "dwelling": "Жилища", "bank": "Банки", "other": "Прочие объекты",
+    "monster": "Guards", "artifact": "Artifacts", "resource": "Resources", "treasure": "Treasures",
+    "dwelling": "Dwellings", "bank": "Banks", "other": "Other objects",
 }
-RESOURCE_RU = ["Дерево", "Ртуть", "Руда", "Сера", "Кристаллы", "Самоцветы", "Золото"]
+RESOURCE_LABELS = ["Wood", "Mercury", "Ore", "Sulfur", "Crystal", "Gems", "Gold"]
 BANKS = {0: "Cyclops Stockpile", 1: "Dwarven Treasury", 2: "Griffin Conservatory", 3: "Imp Cache",
          4: "Medusa Stores", 5: "Naga Bank", 6: "Wyvern Nest", 7: "Crypt"}
 # object classes of the original game (verified against the maps: 5 artifacts, 54 monsters, 79 resources ...)
@@ -49,9 +49,9 @@ def classify(o: MapObject) -> tuple[str, str] | None:
     if c in SKIP:
         return None
     if c == 54:
-        return "monster", f"Охрана: {creatures.name(o.sub)}"
+        return "monster", f"Guard: {creatures.name(o.sub)}"
     if c == 79:
-        return "resource", RESOURCE_RU[o.sub] if 0 <= o.sub < 7 else "Ресурс"
+        return "resource", RESOURCE_LABELS[o.sub] if 0 <= o.sub < 7 else "Resource"
     if c == 5:
         return "artifact", names.artifact(o.sub)
     if c == 6:
@@ -61,17 +61,17 @@ def classify(o: MapObject) -> tuple[str, str] | None:
     if c == 93:
         return "treasure", "Spell Scroll"
     if c in (17, 18, 19, 20):
-        return "dwelling", "Жилище существ"
+        return "dwelling", "Creature dwelling"
     if c == 16:
         return "bank", BANKS.get(o.sub, "Creature Bank")
     if c in CLASS_NAMES:
         return "other", CLASS_NAMES[c]
     if c <= INTERACTIVE_MAX:
-        return "other", f"объект (класс {c})"
+        return "other", f"class:{c}"
     if not o.name.startswith(INTERACTIVE_PREFIXES):
         return None
     stem = o.name.rsplit(".", 1)[0]
-    return "other", HOTA_NAMES.get(stem, f"объект ({stem})")
+    return "other", HOTA_NAMES.get(stem, f"def:{stem}")
 
 
 TERRAIN_CHARS = "0123456789ab"  # terrain codes 0..11 as one hex-like digit per tile
@@ -101,7 +101,7 @@ def build(saves: list[SaveData]) -> dict | None:
     n = len(saves)
     # a "region" is the area around the nearest town (any owner) on the same level of the map
     towns = [(t.x, t.y, t.z, t.name) for t in first.towns]
-    regions = [{"name": f"«{t[3]}»", "x": t[0], "y": t[1], "z": t[2]} for t in towns]
+    regions = [{"name": t[3], "x": t[0], "y": t[1], "z": t[2]} for t in towns]
 
     def region_of(o: MapObject) -> int:
         best, idx = None, -1
@@ -130,10 +130,10 @@ def build(saves: list[SaveData]) -> dict | None:
         blur = sum(pad[dy : dy + size, dx : dx + size] for dy in range(3) for dx in range(3))
         obstacles[str(z)] = ["".join(str(v) for v in row) for row in np.clip(blur, 0, 9)]
     result = {"size": size, "objects": out, "obstacles": obstacles, "kinds": KIND_LABEL, "terrain": None, "regions": regions,
-              "note": "Охраны, ресурсы и артефакты пропадают с карты, когда их уничтожают или подбирают."}
+              "note": "note_tracked"}
     tm = next((s.tilemap for s in saves if s.tilemap), None)
     if tm is None:
-        result["note"] = "Показано начальное расположение объектов; убитые охраны и подобранные предметы в этом сейве не отслеживаются."
+        result["note"] = "note_initial"
     else:
         per = tm.size * tm.size
         levels = {}
@@ -182,22 +182,20 @@ def object_events(parsed: list, catalogue: dict | None) -> list[dict]:
             x, y, z, kind, label, _, reg = item
             w = who(x, y, z)
             credit[id(item)] = w
-            where = f" в районе {name_of(reg)}" if name_of(reg) else ""
             if kind == "artifact":
                 out.append({"day": ref.day_index, "label": ref.label, "player": w or "", "kind": "pickup", "importance": 1,
-                            "text": f"{w or 'Кто-то'} подобрал артефакт «{label}»{where}"})
+                            "code": "artifact_pickup", "args": {"player": w, "artifact": label, "region": name_of(reg)}})
             elif kind == "monster":
-                groups.setdefault((w, "guard", reg), []).append(label.replace("Охрана: ", ""))
+                groups.setdefault((w, "guard", reg), []).append(label.removeprefix("Guard: "))
             elif kind in ("resource", "treasure"):
                 groups.setdefault((w, "loot", reg), []).append(label)
         for (w, kind, reg), labels in groups.items():
             cnt = collections.Counter(labels)
-            text = ", ".join(f"{k} ×{v}" if v > 1 else k for k, v in cnt.most_common(6))
-            more = f" и ещё {len(labels) - sum(v for _, v in cnt.most_common(6))}" if len(cnt) > 6 else ""
-            where = f" в районе {name_of(reg)}" if name_of(reg) else ""
-            verb = "победил охрану" if kind == "guard" else "собрал"
+            top = cnt.most_common(6)
+            more = len(labels) - sum(v for _, v in top)
             out.append({"day": ref.day_index, "label": ref.label, "player": w or "", "kind": kind, "importance": 0,
-                        "text": f"{w or 'Кто-то'} {verb}{where}: {text}{more}"})
+                        "code": "guards_defeated" if kind == "guard" else "loot_collected",
+                        "args": {"player": w, "items": [[k, v] for k, v in top], "more": more, "region": name_of(reg)}})
     out += _clearing_events(parsed, catalogue, credit)
     return out
 
@@ -222,9 +220,9 @@ def _clearing_events(parsed: list, catalogue: dict, credit: dict) -> list[dict]:
         if len(gone) >= half and half < total:
             ref = parsed[gone[half - 1]][0]
             out.append({"day": ref.day_index, "label": ref.label, "player": leader, "kind": "clear", "importance": 0,
-                        "text": f"Район {name}: зачищена половина охран ({half} из {total})" + (f", больше всех — {leader}" if leader else "")})
+                        "code": "region_half", "args": {"region": name, "half": half, "total": total, "leader": leader or None}})
         if len(gone) == total:
             ref = parsed[gone[-1]][0]
             out.append({"day": ref.day_index, "label": ref.label, "player": leader, "kind": "clear", "importance": 1,
-                        "text": (f"{leader} зачистил район {name} (все {total} охран)" if leader else f"Район {name} зачищен (все {total} охран)")})
+                        "code": "region_cleared", "args": {"region": name, "total": total, "leader": leader or None}})
     return out

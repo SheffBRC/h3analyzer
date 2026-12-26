@@ -399,7 +399,7 @@ def parse(raw: bytes) -> SaveData:
         except (gm2.Gm2Error, SaveFormatError, struct.error, IndexError, ValueError):
             # economy, towns and mines are still readable; heroes/army are not
             heroes = []
-            warnings.append("массив героев не найден: армия и уровни героев недоступны")
+            warnings.append("heroes_not_found")  # army/hero levels unavailable
             towns_end = min(len(d), p + 120_000)
     towns = find_towns(d, p + PLAYER_SIZE * 8, towns_end)
     mines = find_mines(d, p)

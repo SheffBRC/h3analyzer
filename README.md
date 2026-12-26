@@ -9,6 +9,8 @@ per-day timelines per player: gold, towns, heroes, army power, buildings.
 
 ## Web UI
 
+The page is available in Russian, English and Ukrainian (RU / EN / UA switcher; see `docs/translations.md`).
+
     uv run h3analyzer serve            # http://127.0.0.1:8000
 
 Drop a match folder, `.GM1…` files or a `.zip` onto the page (or pick them with the buttons).

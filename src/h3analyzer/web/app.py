@@ -14,6 +14,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 from . import account_routes, accounts, h3a, service, sessions, stamp
+from .errors import fail
 
 STATIC = Path(__file__).parent / "static"
 
@@ -67,7 +68,7 @@ def create_app(allow_local_path: bool | None = None, accounts_cfg: accounts.Acco
         try:
             return h3a.unpack(await file.read(h3a.MAX_FILE + 1))[1]
         except h3a.H3AError as e:
-            raise HTTPException(400, str(e)) from e
+            raise HTTPException(400, e.detail()) from e
 
     @app.post("/api/analyze")
     async def analyze_uploads(files: list[UploadFile] = File(...)) -> dict:
@@ -76,10 +77,10 @@ def create_app(allow_local_path: bool | None = None, accounts_cfg: accounts.Acco
         for f in files:
             data = await f.read(service.MAX_FILE_BYTES + 1)
             if len(data) > service.MAX_FILE_BYTES:
-                raise HTTPException(413, f"{f.filename}: файл больше {service.MAX_FILE_BYTES // 2**20} МБ")
+                raise fail(413, "file_too_big", name=f.filename, mb=service.MAX_FILE_BYTES // 2**20)
             total += len(data)
             if total > service.MAX_TOTAL_BYTES or len(uploads) >= service.MAX_FILES * 2:
-                raise HTTPException(413, "Слишком много данных за один запрос")
+                raise fail(413, "request_too_big")
             uploads.append((f.filename or "unnamed", data))
         return stamped(_run(service.analyze, uploads))
 
@@ -91,29 +92,29 @@ def create_app(allow_local_path: bool | None = None, accounts_cfg: accounts.Acco
         try:
             parsed = json.loads(manifest)
         except ValueError:
-            raise HTTPException(400, "Некорректный список файлов") from None
+            raise fail(400, "bad_manifest") from None
         uploads: list[tuple[str, bytes]] = []
         total = 0
         for f in files:
             data = await f.read(service.MAX_FILE_BYTES + 1)
             if len(data) > service.MAX_FILE_BYTES:
-                raise HTTPException(413, f"{f.filename}: файл больше {service.MAX_FILE_BYTES // 2**20} МБ")
+                raise fail(413, "file_too_big", name=f.filename, mb=service.MAX_FILE_BYTES // 2**20)
             total += len(data)
             if total > service.MAX_TOTAL_BYTES:
-                raise HTTPException(413, "Слишком много данных за один запрос")
+                raise fail(413, "request_too_big")
             uploads.append((f.filename or "unnamed", data))
         return stamped(await run_in_threadpool(_run, sessions.sync, session or None, parsed, uploads))
 
     @app.post("/api/analyze-path")
     def analyze_path(req: PathRequest) -> dict:
         if not allow_local_path:
-            raise HTTPException(403, "Чтение локальных путей отключено на этом сервере")
+            raise fail(403, "local_paths_disabled")
         return stamped(_run(service.analyze_folder, req.path))
 
     @app.post("/api/folder-state")
     def folder_state(req: PathRequest) -> dict:
         if not allow_local_path:
-            raise HTTPException(403, "Чтение локальных путей отключено на этом сервере")
+            raise fail(403, "local_paths_disabled")
         return _run(service.folder_state, req.path)
 
     app.mount("/assets", StaticFiles(directory=STATIC), name="assets")
@@ -133,7 +134,7 @@ def _run(fn, *args) -> dict:
     try:
         return fn(*args)
     except service.InputError as e:
-        raise HTTPException(400, str(e)) from e
+        raise HTTPException(400, e.detail()) from e
 
 
 app = create_app()

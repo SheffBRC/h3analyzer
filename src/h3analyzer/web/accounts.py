@@ -13,6 +13,7 @@ from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
 
+from .errors import CodedError
 from sqlalchemy import DateTime, ForeignKey, Integer, LargeBinary, String, Text, create_engine, func, select
 from sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column, sessionmaker
 
@@ -84,7 +85,7 @@ class Match(Base):
     blob: Mapped[bytes] = mapped_column(LargeBinary)
 
 
-class QuotaError(Exception):
+class QuotaError(CodedError):
     pass
 
 
@@ -124,9 +125,9 @@ class Store:
         with self._lock:  # keeps the quota check and the insert together for one process
             n, total = self.usage(uid)
             if n >= self.cfg.max_matches:
-                raise QuotaError(f"достигнут лимит: {self.cfg.max_matches} партий в кабинете")
+                raise QuotaError("quota_matches", max=self.cfg.max_matches)
             if total + len(blob) > self.cfg.max_bytes:
-                raise QuotaError("кабинет переполнен: удалите старые партии")
+                raise QuotaError("quota_bytes")
             with self.sessions.begin() as s:
                 m = Match(user_id=uid, title=title[:120], meta=json.dumps(meta, ensure_ascii=False), size=len(blob), blob=blob)
                 s.add(m)
@@ -157,7 +158,7 @@ class Store:
                 if not m:
                     return False
                 if total - m.size + len(blob) > self.cfg.max_bytes:
-                    raise QuotaError("кабинет переполнен: удалите старые партии")
+                    raise QuotaError("quota_bytes")
                 m.meta, m.size, m.blob = json.dumps(meta, ensure_ascii=False), len(blob), blob
                 return True
 

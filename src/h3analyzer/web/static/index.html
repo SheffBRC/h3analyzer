@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>h3analyzer — анализ сейвов HotA</title>
+<title>h3analyzer</title>
 <script src="https://cdn.plot.ly/plotly-2.35.2.min.js" charset="utf-8"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700&family=Lora:wght@400;500;600&display=swap" rel="stylesheet">
@@ -48,6 +48,9 @@
   .acct img { width:30px; height:30px; border-radius:50%; border:1px solid var(--gold-dark); }
   .acct button { padding:4px 10px; font-size:12px; }
   header { position:relative; }
+  .langs { position:absolute; left:18px; top:12px; display:flex; gap:4px; }
+  .langs button { padding:3px 9px; font-size:12px; letter-spacing:.04em; opacity:.6; }
+  .langs button.on { opacity:1; border-color:var(--gold2); color:var(--gold2); }
   .mtable { width:100%; border-collapse:collapse; margin-top:10px; font-size:14px; }
   .mtable th { text-align:left; font:600 11px var(--serif); letter-spacing:.1em; text-transform:uppercase; color:var(--gold); border-bottom:1px solid var(--line); padding:6px 8px; }
   .mtable td { padding:8px; border-bottom:1px solid rgba(90,67,37,.45); vertical-align:middle; }
@@ -176,51 +179,52 @@
 </head>
 <body>
 <header>
+  <div id="langs" class="langs" role="group" aria-label="Language"><button data-lang="ru">RU</button><button data-lang="en">EN</button><button data-lang="uk">UA</button></div>
   <div id="acct" class="acct hidden"></div>
   <h1>h3analyzer<small>Heroes of Might and Magic III · HotA</small></h1>
-  <p>Анализ автосохранений: экономика, армия, города, герои и индекс преимущества по дням</p>
+  <p data-i18n="tagline"></p>
 </header>
 <nav class="tabs" id="tabs">
-  <a href="#load">Загрузка</a><a href="#cabinet" id="tabCabinet" class="hidden">Кабинет</a><a href="#indexCard" class="res-tab hidden">Индекс</a><a href="#charts" class="res-tab hidden">Графики</a><a href="#chronicleCard" class="res-tab hidden">Хроника</a><a href="#daySection" class="res-tab hidden">Срез дня</a>
+  <a href="#load" data-i18n="nav_load"></a><a href="#cabinet" id="tabCabinet" class="hidden" data-i18n="nav_cabinet"></a><a href="#indexCard" class="res-tab hidden" data-i18n="nav_index"></a><a href="#charts" class="res-tab hidden" data-i18n="nav_charts"></a><a href="#chronicleCard" class="res-tab hidden" data-i18n="nav_chronicle"></a><a href="#daySection" class="res-tab hidden" data-i18n="nav_day"></a>
 </nav>
 <main>
   <section class="card" id="load">
     <div id="drop" class="drop">
-      <p>Перетащите сюда <b>папку с сейвами</b>, файлы <b>.GM1…</b> или <b>.zip</b></p>
+      <p data-i18n-h="drop_h"></p>
       <div class="row">
-        <button id="pickFiles">Выбрать файлы</button>
-        <button id="pickFolder">Выбрать папку</button>
+        <button id="pickFiles" data-i18n="pick_files"></button>
+        <button id="pickFolder" data-i18n="pick_folder"></button>
       </div>
       <input id="fileInput" type="file" multiple accept=".h3a,.GM1,.GM2,.GM3,.GM4,.GM5,.GM6,.GM7,.GM8,.CGM,.zip,.gm1,.gm2,.gm3,.gm4,.gm5,.gm6,.gm7,.gm8,.cgm" class="hidden">
       <input id="folderInput" type="file" webkitdirectory class="hidden">
-      <div class="hint">Можно открыть и файл <code>.h3a</code>. Нужна папка партии, где автосейвы названы <code>111.GM1, 112.GM1 …</code> (месяц-неделя-день). Файлы разбираются в памяти и нигде не сохраняются.</div>
+      <div class="hint" data-i18n-h="drop_hint_h"></div>
     </div>
     <div id="localBox" class="row hidden" style="margin-top:14px">
-      <input id="localPath" type="text" placeholder="…или путь к папке на этом компьютере">
-      <button id="localGo" class="primary">Анализировать</button>
-      <button id="watchBtn" title="Раз в минуту проверять папку и обновлять графики, когда появляются новые сейвы">Следить за партией</button>
+      <input id="localPath" type="text" data-i18n-ph="local_ph">
+      <button id="localGo" class="primary" data-i18n="analyze"></button>
+      <button id="watchBtn" data-i18n-title="watch_title"></button>
     </div>
     <div id="dirBox" class="row hidden" style="margin-top:14px">
-      <button id="dirWatchBtn" title="Chrome/Edge: браузер сам раз в минуту проверяет выбранную папку и загружает только новые сейвы">Следить за папкой партии (в браузере)</button>
+      <button id="dirWatchBtn" data-i18n-title="dir_watch_title"></button>
     </div>
     <div id="watchStatus" class="hint hidden" style="text-align:center"></div>
     <div id="status"></div>
-    <div class="hint">h3analyzer разбирает автосохранения HotA: экономика, армия, города, герои и индекс преимущества по дням. Вход через Google нужен только для личного кабинета. <a href="/privacy">Политика конфиденциальности</a>.</div>
+    <div class="hint" data-i18n-h="intro_h"></div>
   </section>
 
   <section class="card hidden" id="cabinet">
-    <h2>Личный кабинет</h2>
+    <h2 data-i18n="cabinet_title"></h2>
     <div id="cabinetBody"></div>
   </section>
 
   <div id="results" class="hidden">
     <section class="card"><div class="stats" id="stats"></div><div id="warnings"></div>
-      <div id="saveRow" class="row hidden" style="margin-top:14px"><input type="text" id="saveTitle" placeholder="Название партии (необязательно)" maxlength="100" style="min-width:280px"><button id="saveBtn" class="primary">Сохранить в кабинет</button><span id="saveMsg" class="note"></span></div>
+      <div id="saveRow" class="row hidden" style="margin-top:14px"><input type="text" id="saveTitle" data-i18n-ph="title_ph" maxlength="100" style="min-width:280px"><button id="saveBtn" class="primary"></button><span id="saveMsg" class="note"></span></div>
     </section>
 
     <section class="card" id="indexCard">
-      <h2>Индекс преимущества v1 — вероятность победы</h2>
-      <div class="note">Ручная оценка позиции, <b>не обученная модель</b>: настоящих исходов сетевых партий пока нет (проигравший сдаётся после финальной битвы героев), поэтому надёжно предсказывать победителя индекс не умеет. Используйте как описание, а не как прогноз. Веса можно менять — график пересчитывается сразу.</div>
+      <h2 data-i18n="index_title"></h2>
+      <div class="note" data-i18n-h="index_note_h"></div>
       <div class="weights" id="weights"></div>
       <div id="chartP" style="height:360px"></div>
     </section>
@@ -228,21 +232,21 @@
     <section class="grid" id="charts" style="margin-bottom:22px"></section>
 
     <section class="card" id="chronicleCard">
-      <h2>Хроника</h2>
-      <div class="note">Что изменилось между соседними сохранениями: захваты городов, потери героев, обвалы армии. Золотые треугольники внизу графика индекса — те же крупные события. Клик по дню выбирает его на графиках и в срезе.</div>
+      <h2 data-i18n="chron_title"></h2>
+      <div class="note" data-i18n="chron_note"></div>
       <div class="chronbar">
-        <label><input type="checkbox" id="evMinor"> мелкие события (найм героев, уровни, артефакты, шахты, казна)</label>
+        <label><input type="checkbox" id="evMinor"> <span data-i18n="chron_minor"></span></label>
         <select id="evPlayer"></select>
       </div>
       <div id="chronicle"></div>
     </section>
 
     <section class="card" id="daySection">
-      <h2>Срез дня</h2>
-      <div class="note">Ресурсы, города, герои, армии, артефакты и заклинания на выбранный день. День можно выбрать ползунком, стрелками ← → на клавиатуре или кликом по любому графику; выбранный день отмечен на графиках золотой линией. Названия игровых объектов — на английском (как в таблицах игры).</div>
+      <h2 data-i18n="day_title"></h2>
+      <div class="note" data-i18n="day_note"></div>
       <div class="daybar"><button id="dayPrev">←</button><input type="range" id="daySlider" min="0" max="0" value="0"><button id="dayNext">→</button><b id="dayLabel"></b></div>
       <div id="mapBox">
-        <div class="maptools"><div class="maplegend" id="mapLegend"></div><div class="row"><div id="mapLevels" class="row"></div><button id="mapFull" title="Esc — выйти">⛶ На весь экран</button></div></div>
+        <div class="maptools"><div class="maplegend" id="mapLegend"></div><div class="row"><div id="mapLevels" class="row"></div><button id="mapFull" data-i18n-title="fullscreen_title"></button></div></div>
         <div class="daybar mapdaybar"><button id="mapPrev">←</button><input type="range" id="mapSlider" min="0" max="0" value="0"><button id="mapNext">→</button><b id="mapDayLabel"></b></div>
         <div id="mapLayers" class="layers"></div>
         <div id="mapRoutes" class="layers" style="align-items:center"></div>
@@ -254,16 +258,17 @@
   </div>
 </main>
 
+<script src="/assets/i18n/terms.js"></script>
+<script src="/assets/i18n/ui.js"></script>
+<script src="/assets/i18n/core.js"></script>
 <script>
+const tx = H3I.t;
 const COLORS = {Red:"#e0453a",Blue:"#4d93e8",Tan:"#d8b98a",Green:"#62c154",Orange:"#f29a2e",Purple:"#a57be0",Teal:"#35c9c0",Pink:"#ee82bf"};
 const THEME = {paper_bgcolor:"rgba(0,0,0,0)", plot_bgcolor:"rgba(0,0,0,.28)", font:{color:"#d9cba3", family:"Lora, Georgia, serif", size:12},
   hoverlabel:{bgcolor:"#1a110a", bordercolor:"#8a6521", font:{color:"#ecdfba"}}};
 const AX = {gridcolor:"rgba(138,101,33,.25)", zerolinecolor:"rgba(217,174,76,.5)", linecolor:"#5a4325", tickcolor:"#5a4325"};
-const COMP = [["income","Доход"],["treasury","Казна"],["army","Армия"],["towns","Города"],["heroes","Герои"]];
-const METRICS = [
-  ["gold","Золото"],["income_gold","Доход золота в день"],["mines","Шахты"],
-  ["army_power","Сила армии (AI value, приблизительно)"],["towns","Города"],["top_hero_level","Уровень сильнейшего героя"],["hero_levels","Сумма уровней героев"],
-];
+const COMP = [["income"], ["treasury"], ["army"], ["towns"], ["heroes"]];  // titles: comp_<key>
+const METRICS = [["gold"], ["income_gold"], ["mines"], ["army_power"], ["towns"], ["top_hero_level"], ["hero_levels"]];  // titles: m_<key>
 const $ = id => document.getElementById(id);
 let DATA = null, W = {}, lastHeroes;
 
@@ -306,7 +311,8 @@ $("localPath").addEventListener("keydown", e => { if (e.key === "Enter") $("loca
 const WATCH_MS = 60000;
 let watch = null;  // {path, sig, timer, busy}
 const post = (url, path) => fetch(url, {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({path})});
-const hhmm = () => new Date().toLocaleTimeString("ru-RU");
+const hhmm = H3I.time;
+const srvErr = (r, j) => new Error(H3I.error(j.detail) || tx("server_error", {status: r.status}));
 
 function watchStatus(html) { const el = $("watchStatus"); el.classList.toggle("hidden", !html); el.innerHTML = html || ""; }
 
@@ -315,11 +321,11 @@ async function dirTick(first) {
   for await (const [name, h] of w.dir.entries()) {
     if (h.kind === "file" && /\.(gm\d|cgm)$/i.test(name)) files.push(await h.getFile());
   }
-  if (!files.length) throw new Error("в папке нет сейвов (.GM1 …)");
+  if (!files.length) throw new Error(tx("no_saves_in_dir"));
   const key = f => f.size + ":" + f.lastModified;
   const manifest = files.map(f => ({name: f.name, size: f.size, mtime: f.lastModified}));
   const sig = manifest.map(m => m.name + "|" + m.size + "|" + m.mtime).sort().join(",");
-  if (!first && sig === w.sig) return `проверено ${hhmm()} · файлов в папке: ${files.length} · изменений нет`;
+  if (!first && sig === w.sig) return `${tx("checked", {time: hhmm()})} · ${tx("files_in_dir", {n: files.length})} · ${tx("no_changes")}`;
   let need = null, j;
   for (let attempt = 0; attempt < 3; attempt++) {
     const fd = new FormData();
@@ -329,18 +335,18 @@ async function dirTick(first) {
     send.forEach(f => fd.append("files", f, f.name));
     const r = await fetch("/api/watch/sync", {method: "POST", body: fd});
     j = await r.json().catch(() => ({}));
-    if (!r.ok) throw new Error(j.detail || ("Ошибка сервера " + r.status));
+    if (!r.ok) throw srvErr(r, j);
     if (j.session !== w.session) { w.session = j.session; if (!need) w.sent = {}; }
     send.forEach(f => w.sent[f.name] = key(f));
     if (!j.need) break;
     need = j.need; need.forEach(n => delete w.sent[n]);  // server lacks these: send them next round
   }
-  if (j.need) throw new Error("сервер не принял все файлы, повторю через минуту");
+  if (j.need) throw new Error(tx("server_missing_files"));
   const had = !first && DATA ? DATA.meta.files : null;
   DATA = j; $("results").classList.remove("hidden"); $("status").innerHTML = ""; render(!first); updateSaveRow();
   w.sig = sig;
-  const note = had !== null && j.meta.files > had ? `+${j.meta.files - had} новых сейв(ов), графики обновлены` : "графики обновлены";
-  return `проверено ${hhmm()} · файлов в папке: ${files.length} · ${note}`;
+  const note = had !== null && j.meta.files > had ? tx("new_saves", {n: j.meta.files - had}) : tx("charts_updated");
+  return `${tx("checked", {time: hhmm()})} · ${tx("files_in_dir", {n: files.length})} · ${note}`;
 }
 
 async function watchTick(first = false) {
@@ -348,43 +354,48 @@ async function watchTick(first = false) {
   watch.busy = true;
   try {
     if (watch.dir) {
-      watchStatus(`👁 Наблюдение за папкой <b>${esc(watch.dir.name)}</b> · ${esc(await dirTick(first))}`);
+      watchStatus(tx("watching_dir_h", {name: watch.dir.name, status: await dirTick(first)}));
       return;
     }
     const st = await post("/api/folder-state", watch.path);
     const sj = await st.json().catch(() => ({}));
-    if (!st.ok) throw new Error(sj.detail || ("Ошибка сервера " + st.status));
-    let note = "изменений нет";
+    if (!st.ok) throw srvErr(st, sj);
+    let note = tx("no_changes");
     if (first || sj.signature !== watch.sig) {
       const r = await post("/api/analyze-path", watch.path);
       const j = await r.json().catch(() => ({}));
-      if (!r.ok) throw new Error(j.detail || ("Ошибка сервера " + r.status));
+      if (!r.ok) throw srvErr(r, j);
       const had = !first && DATA ? DATA.meta.files : null;
       DATA = j; $("results").classList.remove("hidden"); $("status").innerHTML = ""; render(!first); updateSaveRow();
       watch.sig = sj.signature;
-      note = had !== null && j.meta.files > had ? `+${j.meta.files - had} новых сейв(ов), графики обновлены` : "графики обновлены";
+      note = had !== null && j.meta.files > had ? tx("new_saves", {n: j.meta.files - had}) : tx("charts_updated");
     }
-    watchStatus(`👁 Наблюдение за <code>${esc(watch.path)}</code> · проверено ${hhmm()} · файлов в папке: ${sj.files} · ${note}`);
+    watchStatus(tx("watching_path_h", {path: watch.path, status: `${tx("checked", {time: hhmm()})} · ${tx("files_in_dir", {n: sj.files})} · ${note}`}));
   } catch (e) {
-    watchStatus(`👁 Наблюдение включено, но проверка не удалась (${hhmm()}): ${esc(e.message)}. Повторю через минуту.`);
+    watchStatus(esc(tx("watch_failed", {time: hhmm(), msg: e.message})));
   } finally { if (watch) watch.busy = false; }
 }
 
 function watchStop() {
   if (watch) clearInterval(watch.timer);
   watch = null;
-  $("watchBtn").textContent = "Следить за партией"; $("watchBtn").classList.remove("primary");
-  $("dirWatchBtn").textContent = "Следить за папкой партии (в браузере)"; $("dirWatchBtn").classList.remove("primary");
+  setWatchLabels();
   watchStatus("");
+}
+function setWatchLabels() {
+  $("watchBtn").textContent = watch && !watch.dir ? tx("watch_stop") : tx("watch");
+  $("watchBtn").classList.toggle("primary", !!(watch && !watch.dir));
+  $("dirWatchBtn").textContent = watch && watch.dir ? tx("watch_stop") : tx("dir_watch");
+  $("dirWatchBtn").classList.toggle("primary", !!(watch && watch.dir));
 }
 
 $("watchBtn").onclick = () => {
   if (watch) return watchStop();
   const path = $("localPath").value.trim();
-  if (!path) return showError("Укажите путь к папке с сохранениями партии");
+  if (!path) return showError(tx("need_path"));
   watch = {path, sig: null, busy: false, timer: setInterval(() => watchTick(), WATCH_MS)};
-  $("watchBtn").textContent = "Остановить наблюдение"; $("watchBtn").classList.add("primary");
-  watchStatus("👁 Запускаю наблюдение…");
+  setWatchLabels();
+  watchStatus(tx("starting_watch"));
   watchTick(true);
 };
 
@@ -392,16 +403,16 @@ $("dirWatchBtn").onclick = async () => {
   if (watch) return watchStop();
   let dir;
   try { dir = await window.showDirectoryPicker({mode: "read"}); }
-  catch (e) { if (e.name !== "AbortError") showError("Не удалось получить доступ к папке: " + e.message); return; }
+  catch (e) { if (e.name !== "AbortError") showError(tx("no_dir_access", {msg: e.message})); return; }
   watch = {dir, session: "", sent: {}, sig: null, busy: false, timer: setInterval(() => watchTick(), WATCH_MS)};
-  $("dirWatchBtn").textContent = "Остановить наблюдение"; $("dirWatchBtn").classList.add("primary");
-  watchStatus("👁 Запускаю наблюдение…");
+  setWatchLabels();
+  watchStatus(tx("starting_watch"));
   watchTick(true);
 };
 
 // ---- day snapshot -----------------------------------------------------------------------------
-const RES_LABEL = {gold:"Золото", wood:"Дерево", ore:"Руда", mercury:"Ртуть", sulfur:"Сера", crystal:"Кристаллы", gems:"Самоцветы"};
-const fmt = n => Number(n).toLocaleString("ru-RU");
+const RES_KEYS = ["gold", "wood", "ore", "mercury", "sulfur", "crystal", "gems"];
+const fmt = H3I.fmt;
 let selDay = 0, followLatest = true;
 
 let CHART_IDS = [];
@@ -424,62 +435,62 @@ function setDay(i, byUser = true) {
 }
 
 function armyChips(list) {
-  return list.length ? `<div class="chips">${list.map(a => `<span class="chip">${esc(a.name)} × ${fmt(a.count)}</span>`).join("")}</div>` : `<span class="note">нет</span>`;
+  return list.length ? `<div class="chips">${list.map(a => `<span class="chip">${esc(H3I.creature(a.name))} × ${fmt(a.count)}</span>`).join("")}</div>` : `<span class="note">${tx("none")}</span>`;
 }
 const dl = rows => `<dl>${rows.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join("")}</dl>`;
 const chips = (items, cls = "") => items.length ? `<div class="chips">${items.map(t => `<span class="chip ${cls}">${t}</span>`).join("")}</div>` : "—";
 const LV = {Expert:"exp", Advanced:"adv", Basic:"bas"};
-const skillChips = sk => sk.length ? `<div class="chips">${sk.map(x => `<span class="chip ${LV[x.level] || ""}">${esc(x.name)} <em>${esc(x.level)}</em></span>`).join("")}</div>` : "—";
+const skillChips = sk => sk.length ? `<div class="chips">${sk.map(x => `<span class="chip ${LV[x.level] || ""}">${esc(H3I.skill(x.name))} <em>${esc(H3I.mastery(x.level))}</em></span>`).join("")}</div>` : "—";
 
 function heroHtml(h, open) {
   const st = h.stats;
-  const head = `${esc(h.name)} · ${esc(h.class)} · ур. ${h.level} · A/D/P/K ${st.attack}/${st.defense}/${st.power}/${st.knowledge}`;
+  const head = `${esc(h.name || tx("no_name"))} · ${esc(H3I.cls(h.class))} · ${tx("lvl", {n: h.level})} · A/D/P/K ${st.attack}/${st.defense}/${st.power}/${st.knowledge}`;
   return `<details${open ? " open" : ""}><summary>${head}</summary><div>` + dl([
-    ["Опыт / мана", `${fmt(h.exp)} / ${h.mana}`],
-    ["Навыки", skillChips(h.skills)],
-    ["Армия", armyChips(h.army)],
-    ["Надето", chips(h.equipment.map(e => `<em>${esc(e.slot)}</em>${esc(e.name)}`), "art")],
-    ["Рюкзак", chips(h.backpack.map(esc), "art")],
-    [`Книга (${h.spells.length})`, chips(h.spells.map(esc), "spell")],
-    ["Позиция", `${h.pos[0]}, ${h.pos[1]}`],
+    [tx("exp_mana"), `${fmt(h.exp)} / ${h.mana}`],
+    [tx("skills"), skillChips(h.skills)],
+    [tx("army"), armyChips(h.army)],
+    [tx("equipped"), chips(h.equipment.map(e => `<em>${esc(H3I.slot(e.slot))}</em>${esc(H3I.artifact(e.name))}`), "art")],
+    [tx("backpack"), chips(h.backpack.map(a => esc(H3I.artifact(a))), "art")],
+    [tx("spellbook", {n: h.spells.length}), chips(h.spells.map(x => esc(H3I.spell(x))), "spell")],
+    [tx("position"), `${h.pos[0]}, ${h.pos[1]}`],
   ]) + `</div></details>`;
 }
 
 function townHtml(t) {
-  const head = `${esc(t.name)} · ${esc(t.type)} · гильдия магов ${t.mage_guild} · построек: ${t.buildings.length}`;
+  const head = esc(tx("town_head", {name: t.name, type: H3I.town(t.type), guild: t.mage_guild, n: t.buildings.length}));
   const dw = t.buildings.filter(b => /dwelling/.test(b)), other = t.buildings.filter(b => !/dwelling/.test(b));
   return `<details><summary>${head}</summary><div>` + dl([
-    ["Постройки", chips(other.map(esc))],
-    ["Жилища", chips(dw.map(b => esc(b.replace(" dwelling", ""))))],
-    ["Гарнизон", armyChips(t.garrison)],
-    ["Позиция", `${t.pos[0]}, ${t.pos[1]}`],
+    [tx("buildings"), chips(other.map(b => esc(H3I.building(b))))],
+    [tx("dwellings"), chips(dw.map(b => esc(H3I.building(b))))],
+    [tx("garrison"), armyChips(t.garrison)],
+    [tx("position"), `${t.pos[0]}, ${t.pos[1]}`],
   ]) + `</div></details>`;
 }
 
 function playerHtml(p, heroesOk, prev) {
-  const res = Object.keys(RES_LABEL).map(k => {
+  const res = RES_KEYS.map(k => {
     const inc = p.income[k], now = p.resources[k] ?? 0;
     const dlt = prev ? now - (prev.resources[k] ?? 0) : 0;
-    const dtxt = k === "gold" && prev && dlt ? `<i class="delta ${dlt > 0 ? "up" : "down"}">${dlt > 0 ? "▲ +" : "▼ "}${fmt(dlt)} за день</i>` : "";
-    return `<div>${RES_LABEL[k]}<b>${fmt(now)}</b>${inc ? `<i>+${fmt(inc)}/день</i>` : ""}${dtxt}</div>`;
+    const dtxt = k === "gold" && prev && dlt ? `<i class="delta ${dlt > 0 ? "up" : "down"}">${dlt > 0 ? "▲ +" : "▼ "}${fmt(dlt)} ${tx("per_day_delta")}</i>` : "";
+    return `<div>${esc(H3I.res(k))}<b>${fmt(now)}</b>${inc ? `<i>+${fmt(inc)}${tx("per_day")}</i>` : ""}${dtxt}</div>`;
   }).join("");
   const parts = p.income_gold_parts, partsTxt = Object.keys(parts).length
-    ? `<div class="note">Доход золота: ${[["gold_mines","шахты"],["gold_towns","города"],["gold_estates","Estates"]].filter(([k]) => parts[k]).map(([k, n]) => `${n} ${fmt(parts[k])}`).join(", ")}</div>` : "";
+    ? `<div class="note">${esc(tx("income_gold_parts", {parts: [["gold_mines", tx("inc_mines")], ["gold_towns", tx("inc_towns")], ["gold_estates", H3I.skill("Estates")]].filter(([k]) => parts[k]).map(([k, n]) => `${n} ${fmt(parts[k])}`).join(", ")}))}</div>` : "";
   const heroes = heroesOk
-    ? (p.heroes.length ? p.heroes.map((h, i) => heroHtml(h, i === 0)).join("") : `<span class="note">героев нет</span>`)
-    : `<span class="note">данные героев в этом сейве прочитать не удалось (неподдерживаемая версия сохранения)</span>`;
-  return `<div class="pcard" style="--pc:${COLORS[p.color] || "#999"}"><h3><span class="dot" style="background:${COLORS[p.color] || "#999"}"></span>${esc(p.color)}</h3>
+    ? (p.heroes.length ? p.heroes.map((h, i) => heroHtml(h, i === 0)).join("") : `<span class="note">${tx("no_heroes")}</span>`)
+    : `<span class="note">${tx("heroes_unreadable")}</span>`;
+  return `<div class="pcard" style="--pc:${COLORS[p.color] || "#999"}"><h3><span class="dot" style="background:${COLORS[p.color] || "#999"}"></span>${esc(H3I.color(p.color))}</h3>
     <div class="res">${res}</div>${partsTxt}
-    <div class="note">Шахт: ${p.mines} · Городов: ${p.towns.length} · Героев: ${heroesOk ? p.heroes.length : p.hero_count}</div>
-    <h4>Армия всего</h4>${heroesOk ? armyChips(p.army_total) : `<span class="note">только гарнизоны городов: </span>` + armyChips(p.army_total)}
-    <h4>Города</h4>${p.towns.length ? p.towns.map(townHtml).join("") : `<span class="note">городов нет</span>`}
-    <h4>Герои</h4>${heroes}</div>`;
+    <div class="note">${tx("p_counts", {mines: p.mines, towns: p.towns.length, heroes: heroesOk ? p.heroes.length : p.hero_count})}</div>
+    <h4>${tx("h_army_total")}</h4>${heroesOk ? armyChips(p.army_total) : `<span class="note">${tx("garrisons_only")}</span>` + armyChips(p.army_total)}
+    <h4>${tx("h_towns")}</h4>${p.towns.length ? p.towns.map(townHtml).join("") : `<span class="note">${tx("no_towns")}</span>`}
+    <h4>${tx("h_heroes")}</h4>${heroes}</div>`;
 }
 
 function renderDay() {
   const d = DATA.details[selDay], pd = selDay > 0 ? DATA.details[selDay - 1] : null;
   const prevOf = c => pd ? pd.players.find(x => x.color === c) : null;
-  $("dayLabel").textContent = $("mapDayLabel").textContent = `день ${d.day} (${d.label}) · ${selDay + 1} из ${DATA.details.length}`;
+  $("dayLabel").textContent = $("mapDayLabel").textContent = tx("day_label", {day: d.day, label: d.label, i: selDay + 1, n: DATA.details.length});
   const open = new Set([...document.querySelectorAll("#dayBody details[open] > summary")].map(e => e.textContent));
   $("dayBody").innerHTML = `<div class="players">${d.players.map(p => playerHtml(p, d.heroes_available, prevOf(p.color))).join("")}</div>`;
   document.querySelectorAll("#dayBody details").forEach(e => { if (open.has(e.firstChild.textContent)) e.open = true; });
@@ -503,7 +514,7 @@ const mapBox = $("mapBox");
 const isFull = () => !!(document.fullscreenElement || document.webkitFullscreenElement) || mapBox.classList.contains("full");
 function syncFull() {
   const full = isFull();
-  $("mapFull").textContent = full ? "✕ Свернуть" : "⛶ На весь экран";
+  $("mapFull").textContent = tx(full ? "fullscreen_off" : "fullscreen");
   setTimeout(() => { const el = $("mapChart"); if (window.Plotly && el && el.data) Plotly.Plots.resize(el); }, 80);
 }
 function toggleMapFull() {
@@ -528,11 +539,11 @@ const EV_ICON = {town:"♜", hero:"♞", hero_lost:"✝", level:"▲", artifact:
 function renderChronicle() {
   const minor = $("evMinor").checked, who = $("evPlayer").value;
   const evs = (DATA.events || []).filter(e => (minor || e.importance >= 1) && (!who || e.player === who));
-  if (!evs.length) { $("chronicle").innerHTML = `<div class="note" style="padding:12px 16px">Событий нет${minor ? "" : " (включите «мелкие события», чтобы увидеть больше)"}.</div>`; return; }
+  if (!evs.length) { $("chronicle").innerHTML = `<div class="note" style="padding:12px 16px">${esc(tx("no_events") + (minor ? "" : tx("no_events_minor")))}.</div>`; return; }
   const byDay = new Map();
   evs.forEach(e => (byDay.get(e.day) || byDay.set(e.day, []).get(e.day)).push(e));
-  $("chronicle").innerHTML = [...byDay].map(([day, list]) => `<div class="evday" data-day="${day}">день ${day} <span>${esc(list[0].label)}</span><a href="#daySection" data-go="${day}">срез дня →</a></div>` +
-    list.map(e => `<div class="ev imp${(+e.importance) | 0}" style="--pc:${COLORS[e.player] || "#999"}"><i>${EV_ICON[e.kind] || "•"}</i><div>${esc(e.text)}</div></div>`).join("")).join("");
+  $("chronicle").innerHTML = [...byDay].map(([day, list]) => `<div class="evday" data-day="${day}">${esc(tx("day_short", {day}))} <span>${esc(list[0].label)}</span><a href="#daySection" data-go="${day}">${esc(tx("day_go"))}</a></div>` +
+    list.map(e => `<div class="ev imp${(+e.importance) | 0}" style="--pc:${COLORS[e.player] || "#999"}"><i>${EV_ICON[e.kind] || "•"}</i><div>${esc(H3I.event(e))}</div></div>`).join("")).join("");
   hilightChronicle();
 }
 function hilightChronicle() {
@@ -548,16 +559,16 @@ $("chronicle").addEventListener("click", e => {
 // ---- map ----------------------------------------------------------------------------------------
 let mapLevel = 0, MAPB = null;
 const LAYER_STYLE = {
-  monster:  {name:"Охраны",    sym:"triangle-down", color:"#e0453a", size:9,  glyph:"▼"},
-  artifact: {name:"Артефакты", sym:"star",          color:"#c9a0ff", size:10, glyph:"★"},
-  dwelling: {name:"Жилища",    sym:"pentagon",      color:"#7bd06a", size:10, glyph:"⬟"},
-  bank:     {name:"Банки",     sym:"hexagon",       color:"#f29a2e", size:10, glyph:"⬢"},
-  other:    {name:"Прочие объекты", sym:"circle",   color:"#35c9c0", size:7,  glyph:"●"},
-  resource: {name:"Ресурсы",   sym:"square",        color:"#f3d98a", size:5,  glyph:"■"},
-  treasure: {name:"Сокровища", sym:"diamond-open",  color:"#e8d9a0", size:7,  glyph:"◇"},
+  monster:  {sym:"triangle-down", color:"#e0453a", size:9,  glyph:"▼"},
+  artifact: {sym:"star",          color:"#c9a0ff", size:10, glyph:"★"},
+  dwelling: {sym:"pentagon",      color:"#7bd06a", size:10, glyph:"⬟"},
+  bank:     {sym:"hexagon",       color:"#f29a2e", size:10, glyph:"⬢"},
+  other:    {sym:"circle",   color:"#35c9c0", size:7,  glyph:"●"},
+  resource: {sym:"square",        color:"#f3d98a", size:5,  glyph:"■"},
+  treasure: {sym:"diamond-open",  color:"#e8d9a0", size:7,  glyph:"◇"},
 };
-const TERRAINS = [["Земля","#7a5a3a"],["Песок","#d4bb85"],["Трава","#4f8a3a"],["Снег","#e6eef2"],["Болото","#4c6b5c"],["Каменистая","#9a7a50"],
-  ["Подземелье","#3d2c25"],["Лава","#8d2b1b"],["Вода","#2b62a8"],["Скала","#3a3a3f"],["Нагорье","#6c8a45"],["Пустошь","#c46a2b"]];
+const TERRAINS = [["Dirt","#7a5a3a"],["Sand","#d4bb85"],["Grass","#4f8a3a"],["Snow","#e6eef2"],["Swamp","#4c6b5c"],["Rough","#9a7a50"],
+  ["Subterranean","#3d2c25"],["Lava","#8d2b1b"],["Water","#2b62a8"],["Rock","#3a3a3f"],["Highlands","#6c8a45"],["Wasteland","#c46a2b"]];  // canonical names, see I18N_TERMS.terrain
 const TERRAIN_SCALE = TERRAINS.flatMap(([, c], i) => [[i / 12, c], [(i + 1) / 12, c]]);
 let TERR = null;
 function terrainLevel(lv) {
@@ -569,7 +580,7 @@ function terrainLevel(lv) {
 }
 const alive = o => o[5] == null || selDay < o[5];
 let routeMode = "trail";
-const ROUTE_MODES = [["off", "Выкл"], ["day", "День"], ["trail", "6 дней"], ["all", "Вся партия"]];
+const ROUTE_MODES = ["off", "day", "trail", "all"];  // labels: route_<mode>
 const mapLayers = {regions:false, terrain:true, roads:true, obstacles:true, monster:true, artifact:true, dwelling:true, bank:true, other:true, resource:false, treasure:false};
 let OBST = null;
 function obstacleGrid(lv) {
@@ -589,7 +600,7 @@ function mapBounds() {
 function drawMap() {
   const d = DATA.details[selDay], m = d.map, B = mapBounds(), lv = mapLevel;
   const col = o => o ? (COLORS[o] || "#999") : "#8d8f96", at = a => a.filter(o => o.z === lv);
-  const own = o => o || "нейтральный";
+  const own = o => o ? H3I.color(o) : tx("neutral_one");
   const towns = at(m.towns), mines = at(m.mines), heroes = at(m.heroes);
   const traces = [], mo = DATA.map_objects;
   const tl = mo && terrainLevel(lv);
@@ -622,56 +633,56 @@ function drawMap() {
         hoverinfo:"skip", showlegend:false});
       routeTraces.push({x: pts.map(p => p.x), y: pts.map(p => p.y), mode:"markers", showlegend:false,
         marker:{symbol:"arrow", angleref:"previous", size:9, color:c, line:{color:"#000", width:.8}},
-        text: pts.map(p => `${esc(p.name)} · день ${p.day} · (${p.x}, ${p.y})`), hovertemplate:"%{text}<extra>маршрут</extra>"});
+        text: pts.map(p => `${esc(p.name || tx("no_name"))} · ${esc(tx("day_short", {day: p.day}))} · (${p.x}, ${p.y})`), hovertemplate:"%{text}<extra>" + tx("route_hover") + "</extra>"});
     });
   }
   if (mo) for (const [kind, st] of Object.entries(LAYER_STYLE)) {
     if (!mapLayers[kind]) continue;
     const pts = mo.objects.filter(o => o[2] === lv && o[3] === kind && alive(o));
     if (!pts.length) continue;
-    traces.push({x: pts.map(o => o[0]), y: pts.map(o => o[1]), mode:"markers", showlegend:false, name:st.name,
+    const lname = tx("lay_" + kind);
+    traces.push({x: pts.map(o => o[0]), y: pts.map(o => o[1]), mode:"markers", showlegend:false, name:lname,
       marker:{symbol:st.sym, size:st.size, color:st.color, line:{color:"#000", width:.8}, opacity:.92},
-      text: pts.map(o => esc(o[4]) + (mo.regions[o[6]] ? `<br>район ${esc(mo.regions[o[6]].name)}` : "")), hovertemplate:"%{text}<extra>" + st.name + "</extra>"});
+      text: pts.map(o => esc(H3I.object(kind, o[4])) + (mo.regions[o[6]] ? `<br>${esc(tx("region_word", {r: H3I.region(mo.regions[o[6]].name)}))}` : "")), hovertemplate:"%{text}<extra>" + esc(lname) + "</extra>"});
   }
-  traces.push({x: mines.map(o => o.x), y: mines.map(o => o.y), mode:"markers", name:"шахты", showlegend:false,
+  traces.push({x: mines.map(o => o.x), y: mines.map(o => o.y), mode:"markers", name:tx("m_mines_trace"), showlegend:false,
     marker:{symbol:"circle", size:7, color: mines.map(o => col(o.owner)), line:{color:"#000", width:1}, opacity:.9},
-    text: mines.map(o => `Шахта: ${RES_LABEL[o.kind] || o.kind}<br>${own(o.owner)}`), hovertemplate:"%{text}<extra></extra>"});
+    text: mines.map(o => `${esc(tx("mine_of", {res: H3I.res(o.kind)}))}<br>${esc(own(o.owner))}`), hovertemplate:"%{text}<extra></extra>"});
   traces.push(...routeTraces);
   if (mo && mapLayers.regions) {
     const reg = mo.regions.map((r, i) => ({...r, total: 0, done: 0}));
     mo.objects.forEach(o => { if (o[3] === "monster" && reg[o[6]]) { reg[o[6]].total++; if (o[5] != null && o[5] <= selDay) reg[o[6]].done++; } });
     const rs = reg.filter(r => r.z === lv && r.total > 0);
     traces.push({x: rs.map(r => r.x), y: rs.map(r => r.y), mode:"text", showlegend:false, textposition:"bottom center",
-      text: rs.map(r => `${esc(r.name)}<br>${r.done}/${r.total}`), textfont:{color:"#f3d98a", size:11, family:"Cinzel, Georgia, serif"},
-      hovertext: rs.map(r => `Район ${esc(r.name)}: охран зачищено ${r.done} из ${r.total}`), hoverinfo:"text"});
+      text: rs.map(r => `${esc(H3I.region(r.name))}<br>${r.done}/${r.total}`), textfont:{color:"#f3d98a", size:11, family:"Cinzel, Georgia, serif"},
+      hovertext: rs.map(r => esc(tx("region_cleared_hover", {r: H3I.region(r.name), done: r.done, total: r.total}))), hoverinfo:"text"});
   }
-  traces.push({x: towns.map(o => o.x), y: towns.map(o => o.y), mode:"markers", name:"города", showlegend:false,
+  traces.push({x: towns.map(o => o.x), y: towns.map(o => o.y), mode:"markers", name:tx("m_towns_trace"), showlegend:false,
     marker:{symbol:"square", size:15, color: towns.map(o => o.owner ? col(o.owner) : "rgba(0,0,0,0)"), line:{color: towns.map(o => o.owner ? "#f3d98a" : "#8d8f96"), width:2}},
-    text: towns.map(o => `${esc(o.name)}<br>${esc(o.type)}<br>${own(o.owner)}`), hovertemplate:"%{text}<extra></extra>"});
-  if (d.heroes_available) traces.push({x: heroes.map(o => o.x), y: heroes.map(o => o.y), mode:"markers", name:"герои", showlegend:false,
+    text: towns.map(o => `${esc(o.name)}<br>${esc(H3I.town(o.type))}<br>${esc(own(o.owner))}`), hovertemplate:"%{text}<extra></extra>"});
+  if (d.heroes_available) traces.push({x: heroes.map(o => o.x), y: heroes.map(o => o.y), mode:"markers", name:tx("m_heroes_trace"), showlegend:false,
     marker:{symbol:"diamond", size:13, color: heroes.map(o => col(o.owner)), line:{color:"#fff", width:1.5}},
-    text: heroes.map(o => `${esc(o.name)} · ур. ${o.level}<br>${own(o.owner)}`), hovertemplate:"%{text}<extra></extra>"});
+    text: heroes.map(o => `${esc(o.name || tx("no_name"))} · ${esc(tx("lvl", {n: o.level}))}<br>${esc(own(o.owner))}`), hovertemplate:"%{text}<extra></extra>"});
   const pad = 4;
   Plotly.react("mapChart", traces, {...THEME, margin:{t:8,r:8,b:30,l:36}, hovermode:"closest", dragmode:"pan",
     uirevision: `${B.x0}${B.x1}${B.y0}${B.y1}${lv}`,
     xaxis:{...AX, range:[B.x0 - pad, B.x1 + pad], constrain:"domain"},
     yaxis:{...AX, range:[B.y1 + pad, B.y0 - pad], scaleanchor:"x", scaleratio:1}},
     {displaylogo:false, responsive:true, scrollZoom:true});
-  $("mapLegend").innerHTML = DATA.players.map(c => `<span><b style="background:${COLORS[c] || "#999"}"></b>${esc(c)}</span>`).join("")
-    + `<span><b style="background:transparent;border-color:#8d8f96"></b>нейтральные</span><span>■ город · ◆ герой · ● шахта</span>`
-    + (tl && mapLayers.terrain ? [...new Set(tl.raw.flat())].sort((a, b) => a - b).map(i => TERRAINS[i] ? `<span><b style="background:${TERRAINS[i][1]}"></b>${TERRAINS[i][0]}</span>` : "").join("") : "");
-  $("mapLevels").innerHTML = B.ug ? ["Поверхность", "Подземелье"].map((n, i) => `<button data-lv="${i}" class="${i === lv ? "on" : ""}">${n}</button>`).join("") : "";
+  $("mapLegend").innerHTML = DATA.players.map(c => `<span><b style="background:${COLORS[c] || "#999"}"></b>${esc(H3I.color(c))}</span>`).join("")
+    + `<span><b style="background:transparent;border-color:#8d8f96"></b>${esc(tx("neutral"))}</span><span>${esc(tx("legend_icons"))}</span>`
+    + (tl && mapLayers.terrain ? [...new Set(tl.raw.flat())].sort((a, b) => a - b).map(i => TERRAINS[i] ? `<span><b style="background:${TERRAINS[i][1]}"></b>${esc(H3I.terrain(TERRAINS[i][0]))}</span>` : "").join("") : "");
+  $("mapLevels").innerHTML = B.ug ? [tx("surface"), tx("underground")].map((n, i) => `<button data-lv="${i}" class="${i === lv ? "on" : ""}">${n}</button>`).join("") : "";
   if (mo) {
     const cnt = k => mo.objects.filter(o => o[2] === lv && o[3] === k && alive(o)).length;
-    $("mapLayers").innerHTML = (tl ? `<button data-layer="terrain" class="${mapLayers.terrain ? "on" : ""}"><i style="color:#4f8a3a">▇</i>Рельеф</button>`
-        + `<button data-layer="roads" class="${mapLayers.roads ? "on" : ""}"><i style="color:#d7c396">═</i>Дороги и реки</button>` : "")
-      + `<button data-layer="obstacles" class="${mapLayers.obstacles ? "on" : ""}"><i style="color:#9e9256">▒</i>Препятствия</button>`
-      + `<button data-layer="regions" class="${mapLayers.regions ? "on" : ""}"><i style="color:#f3d98a">▣</i>Районы</button>`
-      + Object.entries(LAYER_STYLE).map(([k, st]) => `<button data-layer="${k}" class="${mapLayers[k] ? "on" : ""}"><i style="color:${st.color}">${st.glyph}</i>${st.name} (${cnt(k)})</button>`).join("");
+    $("mapLayers").innerHTML = (tl ? `<button data-layer="terrain" class="${mapLayers.terrain ? "on" : ""}"><i style="color:#4f8a3a">▇</i>${esc(tx("lay_terrain"))}</button>`
+        + `<button data-layer="roads" class="${mapLayers.roads ? "on" : ""}"><i style="color:#d7c396">═</i>${esc(tx("lay_roads"))}</button>` : "")
+      + `<button data-layer="obstacles" class="${mapLayers.obstacles ? "on" : ""}"><i style="color:#9e9256">▒</i>${esc(tx("lay_obstacles"))}</button>`
+      + `<button data-layer="regions" class="${mapLayers.regions ? "on" : ""}"><i style="color:#f3d98a">▣</i>${esc(tx("lay_regions"))}</button>`
+      + Object.entries(LAYER_STYLE).map(([k, st]) => `<button data-layer="${k}" class="${mapLayers[k] ? "on" : ""}"><i style="color:${st.color}">${st.glyph}</i>${esc(tx("lay_" + k))} (${cnt(k)})</button>`).join("");
   } else $("mapLayers").innerHTML = "";
-  $("mapRoutes").innerHTML = d.heroes_available ? `<span class="note" style="margin-right:6px">Маршруты героев:</span>` + ROUTE_MODES.map(([k, n]) => `<button data-route="${k}" class="${routeMode === k ? "on" : ""}">${n}</button>`).join("") : "";
-  $("mapNote").textContent = (mo ? mo.note + " " : "") + (d.heroes_available ? "Стрелки — положения героя на сохранениях (прямые линии между ними, не реальный путь). Колесо — масштаб, перетаскивание — сдвиг."
-    : "Позиции героев в этом сейве прочитать не удалось (неподдерживаемая версия). Города и шахты показаны.");
+  $("mapRoutes").innerHTML = d.heroes_available ? `<span class="note" style="margin-right:6px">${esc(tx("routes_label"))}</span>` + ROUTE_MODES.map(k => `<button data-route="${k}" class="${routeMode === k ? "on" : ""}">${esc(tx("route_" + k))}</button>`).join("") : "";
+  $("mapNote").textContent = (mo ? (/^note_/.test(mo.note) ? tx(mo.note) : mo.note) + " " : "") + tx(d.heroes_available ? "map_help" : "map_no_heroes");
 }
 $("mapRoutes").addEventListener("click", e => { const b = e.target.closest("button[data-route]"); if (b) { routeMode = b.dataset.route; drawMap(); } });
 $("mapLayers").addEventListener("click", e => { const b = e.target.closest("button[data-layer]"); if (b) { mapLayers[b.dataset.layer] = !mapLayers[b.dataset.layer]; drawMap(); } });
@@ -684,7 +695,7 @@ async function api(method, url, body) {
   if (body instanceof FormData) opt.body = body;
   else if (body !== undefined) { opt.headers["Content-Type"] = "application/json"; opt.body = JSON.stringify(body); }
   const r = await fetch(url, opt), j = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(j.detail || ("Ошибка " + r.status));
+  if (!r.ok) throw new Error(H3I.error(j.detail) || tx("error_n", {status: r.status}));
   return j;
 }
 const mb = n => (n / 1048576).toFixed(n < 1048576 * 10 ? 2 : 1);
@@ -705,7 +716,7 @@ async function initAccounts(acc) {
   $("acct").classList.remove("hidden"); $("cabinet").classList.remove("hidden"); $("tabCabinet").classList.remove("hidden");
   const ok = await loadGoogle();
   if (ok) google.accounts.id.initialize({client_id: acc.client_id, callback: onGoogleCredential, auto_select: false, ux_mode: "popup"});
-  else $("cabinetBody").innerHTML = `<div class="msg warn">Не удалось загрузить вход через Google (accounts.google.com недоступен).</div>`;
+  else $("cabinetBody").innerHTML = `<div class="msg warn">${esc(tx("signin_failed"))}</div>`;
   try { ME = await api("GET", "/api/me"); } catch (e) { ME = {user: null}; }
   await afterAuth();
 }
@@ -714,33 +725,33 @@ async function afterAuth() { renderAccount(); await renderCabinet(); updateSaveR
 function renderAccount() {
   const u = ME && ME.user;
   $("acct").innerHTML = u
-    ? `${u.picture ? `<img src="${esc(u.picture)}" alt="" referrerpolicy="no-referrer">` : ""}<span>${esc(u.name || u.email)}</span><button id="logoutBtn">Выйти</button>`
+    ? `${u.picture ? `<img src="${esc(u.picture)}" alt="" referrerpolicy="no-referrer">` : ""}<span>${esc(u.name || u.email)}</span><button id="logoutBtn">${esc(tx("logout"))}</button>`
     : `<div id="gsiBtn"></div>`;
   if (u) $("logoutBtn").onclick = async () => { await api("POST", "/api/auth/logout"); ME = {user: null}; savedId = null; savedSig = null; await afterAuth(); };
   else if (window.google && google.accounts && google.accounts.id)
-    google.accounts.id.renderButton($("gsiBtn"), {theme: "filled_black", size: "medium", shape: "rectangular", text: "signin_with", locale: "ru"});
+    google.accounts.id.renderButton($("gsiBtn"), {theme: "filled_black", size: "medium", shape: "rectangular", text: "signin_with", locale: H3I.lang});
 }
 
 async function renderCabinet(msg) {
   const body = $("cabinetBody"), u = ME && ME.user;
   if (!u) {
-    body.innerHTML = `<div class="note">Войдите через Google, чтобы сохранять разобранные партии, возвращаться к ним позже и скачивать их в компактном формате <code>.h3a</code> (около 50 КБ вместо десятков МБ сейвов). Сохранить можно партию, которую вы только что разобрали здесь (в том числе во время онлайн-наблюдения). Хранятся только результаты анализа, сами сейвы не сохраняются. Google передаёт идентификатор аккаунта, почту, имя и аватар. Подробнее: <a href="/privacy">политика конфиденциальности</a>.</div><div id="gsiBtn2" style="margin-top:12px"></div>`;
+    body.innerHTML = `<div class="note">${tx("cab_guest_h")}</div><div id="gsiBtn2" style="margin-top:12px"></div>`;
     if (window.google && google.accounts && google.accounts.id)
-      google.accounts.id.renderButton($("gsiBtn2"), {theme: "filled_black", size: "large", shape: "rectangular", text: "signin_with", locale: "ru"});
+      google.accounts.id.renderButton($("gsiBtn2"), {theme: "filled_black", size: "large", shape: "rectangular", text: "signin_with", locale: H3I.lang});
     return;
   }
   let data;
   try { data = await api("GET", "/api/matches"); } catch (e) { body.innerHTML = `<div class="msg err">${esc(e.message)}</div>`; return; }
   const q = data.quota;
   const rows = data.matches.map(m => `<tr data-id="${m.id}"><td><span class="title" data-act="open">${esc(m.title)}</span></td>
-      <td>${esc((m.players || []).join(" · "))}</td><td>${m.days ?? "—"}</td><td>${esc(new Date(m.created).toLocaleString("ru-RU", {dateStyle: "short", timeStyle: "short"}))}</td>
-      <td>${Math.max(1, Math.round(m.size / 1024))} КБ</td>
-      <td class="acts"><button data-act="open">Открыть</button><button data-act="rename">Имя</button><a href="/api/matches/${m.id}/download">.h3a</a><button data-act="delete">Удалить</button></td></tr>`).join("");
-  body.innerHTML = `<div class="cabtop"><div class="note">Партий: <b>${q.matches}</b> из ${q.max_matches} · занято ${mb(q.bytes)} из ${mb(q.max_bytes)} МБ</div>
+      <td>${esc((m.players || []).map(H3I.color).join(" · "))}</td><td>${m.days ?? "—"}</td><td>${esc(H3I.date(m.created, {dateStyle: "short", timeStyle: "short"}))}</td>
+      <td>${Math.max(1, Math.round(m.size / 1024))} ${tx("kb")}</td>
+      <td class="acts"><button data-act="open">${esc(tx("act_open"))}</button><button data-act="rename">${esc(tx("act_rename"))}</button><a href="/api/matches/${m.id}/download">.h3a</a><button data-act="delete">${esc(tx("act_delete"))}</button></td></tr>`).join("");
+  body.innerHTML = `<div class="cabtop"><div class="note">${tx("cab_quota_h", {n: q.matches, max: q.max_matches, used: mb(q.bytes), total: mb(q.max_bytes)})}</div>
       </div>
     ${msg ? `<div class="msg warn">${esc(msg)}</div>` : ""}
-    ${data.matches.length ? `<table class="mtable"><thead><tr><th>Партия</th><th>Игроки</th><th>Дней</th><th>Сохранена</th><th>Размер</th><th></th></tr></thead><tbody>${rows}</tbody></table>`
-                          : `<div class="note" style="margin-top:12px">Пока пусто. Разберите партию и нажмите «Сохранить в кабинет» (кнопка под блоком статистики).</div>`}`;
+    ${data.matches.length ? `<table class="mtable"><thead><tr><th>${esc(tx("th_match"))}</th><th>${esc(tx("th_players"))}</th><th>${esc(tx("th_days"))}</th><th>${esc(tx("th_saved"))}</th><th>${esc(tx("th_size"))}</th><th></th></tr></thead><tbody>${rows}</tbody></table>`
+                          : `<div class="note" style="margin-top:12px">${esc(tx("cab_empty"))}</div>`}`;
 }
 $("cabinetBody").addEventListener("click", async e => {
   const el = e.target.closest("[data-act]"); if (!el) return;
@@ -748,14 +759,15 @@ $("cabinetBody").addEventListener("click", async e => {
   try {
     if (act === "open") { await run(fetch(`/api/matches/${id}`), 0, true); $("indexCard").scrollIntoView({behavior: "smooth"}); }
     else if (act === "rename") {
-      const t = prompt("Новое название партии:", el.closest("tr").querySelector(".title").textContent);
+      const t = prompt(tx("rename_prompt"), el.closest("tr").querySelector(".title").textContent);
       if (t && t.trim()) { await api("PATCH", `/api/matches/${id}`, {title: t.trim()}); await renderCabinet(); }
     } else if (act === "delete") {
-      if (confirm("Удалить партию из кабинета? Это действие нельзя отменить.")) { await api("DELETE", `/api/matches/${id}`); if (savedId === id) { savedId = null; savedSig = null; } await renderCabinet(); updateSaveRow(); }
+      if (confirm(tx("delete_confirm"))) { await api("DELETE", `/api/matches/${id}`); if (savedId === id) { savedId = null; savedSig = null; } await renderCabinet(); updateSaveRow(); }
     }
   } catch (err) { await renderCabinet(err.message); }
 });
 
+const defaultTitle = () => tx("default_title", {map: DATA.meta.map || "HotA", players: DATA.players.join(" vs "), days: new Set(DATA.rows.map(r => r.day)).size}).slice(0, 100);
 let savedSig = null;   // stamp of the analysis that is already stored (savedId)
 function updateSaveRow() {
   // saving is offered only for a fresh analysis that carries the server's stamp (not for opened .h3a / cabinet matches)
@@ -764,14 +776,14 @@ function updateSaveRow() {
   if (!can) return;
   const same = savedId && savedSig === DATA.stamp.sig;
   $("saveBtn").disabled = !!same;
-  $("saveBtn").textContent = same ? "Сохранено ✓" : savedId ? "Обновить в кабинете" : "Сохранить в кабинет";
+  $("saveBtn").textContent = tx(same ? "saved" : savedId ? "update_btn" : "save_btn");
   $("saveTitle").classList.toggle("hidden", !!savedId);
 }
 $("saveBtn").onclick = async () => {
-  $("saveMsg").textContent = "Сохраняю…";
+  $("saveMsg").textContent = tx("saving");
   try {
     const r = savedId ? await api("PUT", `/api/matches/${savedId}`, {stamp: DATA.stamp})
-                      : await api("POST", "/api/matches", {title: $("saveTitle").value.trim(), stamp: DATA.stamp});
+                      : await api("POST", "/api/matches", {title: $("saveTitle").value.trim() || defaultTitle(), stamp: DATA.stamp});
     savedId = r.id; savedSig = DATA.stamp.sig; $("saveMsg").textContent = ""; updateSaveRow(); await renderCabinet();
   } catch (e) { $("saveMsg").textContent = e.message; }
 };
@@ -780,7 +792,7 @@ function upload(files) {
   const h3 = files.find(f => /\.h3a$/i.test(f.name));
   if (h3) { const fd = new FormData(); fd.append("file", h3, h3.name); return run(fetch("/api/open-h3a", {method: "POST", body: fd}), 0, true); }
   const saves = files.filter(f => /\.(gm\d|cgm|zip)$/i.test(f.name));
-  if (!saves.length) return showError("Среди выбранных файлов нет сейвов (.GM1…) или .zip");
+  if (!saves.length) return showError(tx("no_saves_chosen"));
   const fd = new FormData();
   saves.forEach(f => fd.append("files", f, f.name));
   run(fetch("/api/analyze", {method:"POST", body:fd}), saves.length);
@@ -788,12 +800,12 @@ function upload(files) {
 
 async function run(promise, n, keepSaved = false) {
   if (watch) watchStop();  // a manual analysis replaces live watching
-  $("status").innerHTML = `<div class="msg"><span class="spin"></span>Разбираю${n ? " " + n + " файл(ов)" : ""}…</div>`;
+  $("status").innerHTML = `<div class="msg"><span class="spin"></span>${esc(n ? tx("parsing_n", {n}) : tx("parsing"))}</div>`;
   $("results").classList.add("hidden");
   try {
     const r = await promise;
     const j = await r.json().catch(() => ({}));
-    if (!r.ok) throw new Error(j.detail || ("Ошибка сервера " + r.status));
+    if (!r.ok) throw srvErr(r, j);
     $("status").innerHTML = "";
     savedId = keepSaved && j.saved_id ? j.saved_id : null; savedSig = null;
     DATA = j; render(); updateSaveRow();
@@ -807,25 +819,27 @@ function render(keepWeights = false) {
   const rows = DATA.rows, days = [...new Set(rows.map(r => r.day))];
   $("results").classList.remove("hidden");
   $("stats").innerHTML = [
-    [DATA.meta.map || "—", "Карта / шаблон"], [DATA.meta.version, "Версия сейва"],
-    [DATA.meta.files, "Файлов разобрано"], [days.length, "Дней в таймлайне"], [DATA.players.join(" · "), "Игроки"],
-  ].map(([v, l]) => `<div class="stat"><b>${esc(v)}</b><span>${l}</span></div>`).join("");
-  const w = DATA.warnings.concat(DATA.meta.skipped ? [`Пропущено файлов: ${DATA.meta.skipped}`] : []);
-  $("warnings").innerHTML = w.length ? `<div class="msg warn">Замечания:<ul>${w.map(x => `<li>${esc(x)}</li>`).join("")}</ul></div>` : "";
+    [DATA.meta.map || "—", tx("st_map")], [DATA.meta.version, tx("st_version")],
+    [DATA.meta.files, tx("st_files")], [days.length, tx("st_days")], [DATA.players.map(H3I.color).join(" · "), tx("st_players")],
+  ].map(([v, l]) => `<div class="stat"><b>${esc(v)}</b><span>${esc(l)}</span></div>`).join("");
+  const w = DATA.warnings.map(H3I.warning).concat(DATA.meta.skipped ? [tx("skipped_files", {n: DATA.meta.skipped})] : []);
+  $("warnings").innerHTML = w.length ? `<div class="msg warn">${esc(tx("warn_head"))}<ul>${w.map(x => `<li>${esc(x)}</li>`).join("")}</ul></div>` : "";
 
   if (!keepWeights || !Object.keys(W).length || DATA.heroes_available !== lastHeroes) W = {...DATA.weights};
   lastHeroes = DATA.heroes_available;
-  $("weights").innerHTML = COMP.map(([k, n]) => slider(k, n, 0, 1, 0.05)).join("")
-    + slider("sharpness", "Резкость", 1, 15, 0.5);
+  $("weights").innerHTML = COMP.map(([k]) => slider(k, tx("comp_" + k), 0, 1, 0.05)).join("")
+    + slider("sharpness", tx("sharpness"), 1, 15, 0.5);
   document.querySelectorAll("#weights input").forEach(i => i.oninput = () => { W[i.dataset.k] = +i.value; i.previousElementSibling.value = i.value; drawP(); });
 
   const HERO_ONLY = ["army_power", "hero_levels", "top_hero_level"];
   const shown = DATA.heroes_available === false ? METRICS.filter(([k]) => !HERO_ONLY.includes(k)) : METRICS;
   const note = DATA.heroes_available === false
-    ? `<div class="msg warn" style="grid-column:1/-1">Графики «Сила армии» и «Сумма уровней героев» скрыты: в этих сейвах данные героев прочитать не удалось (например, сетевые сейвы версии 44.9). Армия в гарнизонах городов без героев дала бы ложную картину.</div>` : "";
-  $("charts").innerHTML = note + shown.map(([k, t]) => `<div class="card"><h2>${t}</h2><div id="c_${k}" style="height:300px"></div></div>`).join("");
+    ? `<div class="msg warn" style="grid-column:1/-1">${tx("no_hero_charts_h")}</div>` : "";
+  $("charts").innerHTML = note + shown.map(([k]) => `<div class="card"><h2>${esc(tx("m_" + k))}</h2><div id="c_${k}" style="height:300px"></div></div>`).join("");
   MAPB = null; OBST = null; TERR = null;
-  $("evPlayer").innerHTML = `<option value="">Все игроки</option>` + DATA.players.map(c => `<option>${esc(c)}</option>`).join("");
+  const wasPlayer = $("evPlayer").value;
+  $("evPlayer").innerHTML = `<option value="">${esc(tx("all_players"))}</option>` + DATA.players.map(c => `<option value="${esc(c)}">${esc(H3I.color(c))}</option>`).join("");
+  $("evPlayer").value = DATA.players.includes(wasPlayer) ? wasPlayer : "";
   CHART_IDS = ["chartP", ...shown.map(([k]) => "c_" + k)];
   drawP();
   shown.forEach(([k]) => drawLine("c_" + k, k));
@@ -856,31 +870,40 @@ function pwin() {
 function drawP() {
   const p = pwin(), groups = byColor();
   const traces = Object.entries(groups).map(([c, rs]) => ({
-    x: rs.map(r => r.day), y: rs.map(r => p.get(r)), name: c, mode: "lines",
-    line: {color: COLORS[c], width: 2.5}, text: rs.map(r => r.label), hovertemplate: "%{text}: %{y:.0%}<extra>" + c + "</extra>",
+    x: rs.map(r => r.day), y: rs.map(r => p.get(r)), name: H3I.color(c), mode: "lines",
+    line: {color: COLORS[c], width: 2.5}, text: rs.map(r => r.label), hovertemplate: "%{text}: %{y:.0%}<extra>" + H3I.color(c) + "</extra>",
   }));
   const major = new Map();
-  (DATA.events || []).filter(e => e.importance >= 2).forEach(e => (major.get(e.day) || major.set(e.day, []).get(e.day)).push(e.text));
-  if (major.size) traces.push({x:[...major.keys()], y:[...major.keys()].map(() => 0.035), mode:"markers", name:"события", showlegend:false,
+  (DATA.events || []).filter(e => e.importance >= 2).forEach(e => (major.get(e.day) || major.set(e.day, []).get(e.day)).push(H3I.event(e)));
+  if (major.size) traces.push({x:[...major.keys()], y:[...major.keys()].map(() => 0.035), mode:"markers", name:tx("ev_marker"), showlegend:false,
     marker:{symbol:"triangle-up", size:11, color:"#f3d98a", line:{color:"#000", width:1}}, text:[...major.values()].map(a => a.map(esc).join("<br>")),
-    hovertemplate:"%{text}<extra>событие</extra>"});
+    hovertemplate:"%{text}<extra>" + esc(tx("ev_marker")) + "</extra>"});
   const el = $("chartP");
-  Plotly.react("chartP", traces, {...THEME, margin:{t:10,r:10,b:40,l:55}, yaxis:{...AX, range:[0,1], tickformat:".0%", title:"P(победа)"},
-    xaxis:{...AX, title:"День"}, hovermode:"x unified", shapes:shapesFor("chartP")}, {displaylogo:false, responsive:true});
+  Plotly.react("chartP", traces, {...THEME, margin:{t:10,r:10,b:40,l:55}, yaxis:{...AX, range:[0,1], tickformat:".0%", title:tx("pwin")},
+    xaxis:{...AX, title:tx("axis_day")}, hovermode:"x unified", shapes:shapesFor("chartP")}, {displaylogo:false, responsive:true});
   if (el.removeAllListeners) el.removeAllListeners("plotly_click");
   el.on("plotly_click", pickDay);
 }
 function drawLine(id, key) {
   const traces = Object.entries(byColor()).map(([c, rs]) => ({
-    x: rs.map(r => r.day), y: rs.map(r => r[key]), name: c, mode: "lines", line: {color: COLORS[c], width:2.2},
-    text: rs.map(r => r.label), hovertemplate: "%{text}: %{y:,.0f}<extra>" + c + "</extra>",
+    x: rs.map(r => r.day), y: rs.map(r => r[key]), name: H3I.color(c), mode: "lines", line: {color: COLORS[c], width:2.2},
+    text: rs.map(r => r.label), hovertemplate: "%{text}: %{y:,.0f}<extra>" + H3I.color(c) + "</extra>",
   }));
-  Plotly.newPlot(id, traces, {...THEME, margin:{t:10,r:10,b:40,l:55}, xaxis:{...AX, title:"День"}, yaxis:AX, hovermode:"x unified", showlegend:true, shapes:shapesFor(id),
+  Plotly.newPlot(id, traces, {...THEME, margin:{t:10,r:10,b:40,l:55}, xaxis:{...AX, title:tx("axis_day")}, yaxis:AX, hovermode:"x unified", showlegend:true, shapes:shapesFor(id),
     legend:{orientation:"h",y:1.12}}, {displaylogo:false, responsive:true});
   const el = $(id); if (el.removeAllListeners) el.removeAllListeners("plotly_click");
   el.on("plotly_click", pickDay);
 }
+
+// ---- language -------------------------------------------------------------------------------------
+H3I.onChange = () => {
+  setWatchLabels(); syncFull();
+  if (ACC) { renderAccount(); renderCabinet(); }
+  if (DATA) { render(true); updateSaveRow(); }
+};
+$("langs").addEventListener("click", e => { const b = e.target.closest("button[data-lang]"); if (b) H3I.set(b.dataset.lang); });
+H3I.apply(); setWatchLabels(); syncFull();
 </script>
-<footer class="site"><a href="/privacy">Политика конфиденциальности</a></footer>
+<footer class="site"><a href="/privacy" data-i18n="footer_privacy"></a></footer>
 </body>
 </html>

@@ -1,9 +1,9 @@
 <!doctype html>
-<html lang="ru">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Политика конфиденциальности — h3analyzer</title>
+<title>Privacy Policy — h3analyzer</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700&family=Lora:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
@@ -32,16 +32,22 @@
   p, li { color:var(--ink); }
   ul { padding-left:1.2em; }
   .mute { color:var(--mute); font-size:14px; }
+  .lang:not(.on) { display:none; }
+  .langs { display:flex; gap:4px; justify-content:center; margin-top:12px; }
+  .langs button { font:600 12px "Cinzel",Georgia,serif; color:var(--ink); background:#3a2713; border:1px solid var(--gold-dark); border-radius:3px; padding:3px 9px; cursor:pointer; opacity:.6; }
+  .langs button.on { opacity:1; border-color:var(--gold2); color:var(--gold2); }
   hr { border:0; border-top:1px solid var(--line); margin:28px 0; }
 </style>
 </head>
 <body>
 <header>
   <h1>h3analyzer</h1>
-  <p><a href="/">На главную</a></p>
+  <p><a href="/" id="home">Home</a></p>
+  <div class="langs" id="langs"><button data-lang="ru">RU</button><button data-lang="en" class="on">EN</button><button data-lang="uk">UA</button></div>
 </header>
 <main>
   <article class="card">
+    <div class="lang" data-lang="ru">
     <h2>Политика конфиденциальности</h2>
     <p class="mute">Обновлено: 26 декабря 2026. Сайт: <a href="https://h3analyzer.onrender.com">https://h3analyzer.onrender.com</a></p>
     <p>h3analyzer разбирает автосохранения Heroes of Might and Magic III / HotA и показывает графики партии. Вход через Google нужен только для личного кабинета: сохранить уже разобранную партию, открыть её позже и скачать компактный файл <code>.h3a</code>.</p>
@@ -79,18 +85,118 @@
 
     <h2>Изменения</h2>
     <p>Если состав данных или цели обработки изменятся, эта страница будет обновлена.</p>
-
-    <hr>
-    <h2>Privacy Policy (English)</h2>
+    </div>
+    <div class="lang on" data-lang="en">
+    <h2>Privacy Policy</h2>
     <p class="mute">Last updated: 26 December 2026. Homepage: <a href="https://h3analyzer.onrender.com">https://h3analyzer.onrender.com</a></p>
-    <p>h3analyzer analyses Heroes of Might and Magic III / HotA autosaves and draws match charts. Google Sign-In is optional and is used only for a personal cabinet: save an already analysed match, reopen it later, and download a compact <code>.h3a</code> file.</p>
-    <p><b>Without an account</b>, uploaded saves are analysed in memory and are not stored in a cabinet. Folder watching may keep newly uploaded saves in temporary session memory while watching is active.</p>
-    <p><b>With Google Sign-In</b>, Google provides an account id, e-mail address, name, and avatar URL. We do not receive or store the Google password. If you save a match, we store the title, date, short metadata, and the packed analysis result, not the original save files. Default quota: 30 matches and 30 MB per user. After sign-in we set an HttpOnly session cookie <code>h3a_session</code> for up to 30 days.</p>
-    <p>Google user data is used only to authenticate you, show your name and avatar, and attach saved matches to your cabinet. We do not sell this data, use it for advertising, or share it with third parties for their own purposes. Our use of Google user data is limited to this sign-in and cabinet feature and complies with the Google API Services User Data Policy, including Limited Use requirements.</p>
-    <p>The site is hosted on Render. Cabinet records are stored in an external Postgres database. The page loads Google Identity Services, Google Fonts, and Plotly. Other users cannot see your saved matches. Hosting logs may include standard request data such as time, IP address, and browser type.</p>
-    <p>You can delete saved matches in the cabinet and sign out at any time. To delete the account itself, contact the support e-mail shown on the Google consent screen. You can also revoke access at <a href="https://myaccount.google.com/permissions">https://myaccount.google.com/permissions</a>.</p>
-    <p>This service is not directed at children under 13.</p>
+    <p>h3analyzer analyses Heroes of Might and Magic III / HotA autosaves and draws match charts. Google Sign-In is only needed for the personal cabinet: save an already analysed match, reopen it later and download a compact <code>.h3a</code> file.</p>
+
+    <h2>What data we receive</h2>
+    <ul>
+      <li><b>Without signing in.</b> Save files you upload for analysis are processed in the server's memory and are not stored in a cabinet. In “watch the folder” mode the browser may send new saves; the server keeps them in temporary session memory while watching is active.</li>
+      <li><b>Google Sign-In.</b> After your consent Google provides an account id, e-mail address, name and avatar URL. We do not receive or store your Google password.</li>
+      <li><b>Cabinet.</b> If you save a match, we store its title, date, short metadata and the packed analysis result (<code>.h3a</code>), not the original save files. Default quota: 30 matches and 30 MB per user.</li>
+      <li><b>Session.</b> After sign-in we set the cookie <code>h3a_session</code> (HttpOnly, SameSite=Lax, and Secure on HTTPS). It lasts up to 30 days or until you sign out.</li>
+      <li><b>Technical logs.</b> The host may write standard server logs: request time, IP address, browser type. This is needed to run and protect the site.</li>
+    </ul>
+
+    <h2>Why Google data is used</h2>
+    <p>Google account data is used only to recognise you when you sign in again, to show your name and avatar in the page header and to attach saved matches to your cabinet. We do not sell this data, use it for advertising or share it with third parties for their own purposes.</p>
+    <p>Our use of data received from Google is limited to this sign-in and cabinet feature and complies with the Google API Services User Data Policy, including the Limited Use requirements.</p>
+
+    <h2>Where data is stored and who else sees it</h2>
+    <ul>
+      <li>The site is hosted on Render. The cabinet database is an external Postgres (for example Neon).</li>
+      <li>The page loads Google Identity Services for the sign-in button, Google Fonts and the Plotly charting library. These services receive the ordinary technical request of your browser when the page opens.</li>
+      <li>Other users cannot see your saved matches.</li>
+    </ul>
+
+    <h2>How to delete your data</h2>
+    <ul>
+      <li>Delete a match in the cabinet with the “Delete” button.</li>
+      <li>Sign out with the “Sign out” button.</li>
+      <li>To delete the account itself and any remaining cabinet data, write to the support address shown on the Google consent screen at sign-in.</li>
+      <li>You can revoke the app's access to your Google account in Google settings: <a href="https://myaccount.google.com/permissions">https://myaccount.google.com/permissions</a>.</li>
+    </ul>
+
+    <h2>Children</h2>
+    <p>The service is not directed at children under 13. We do not knowingly collect children's data.</p>
+
+    <h2>Changes</h2>
+    <p>If the data we collect or the purposes of processing change, this page will be updated.</p>
+    </div>
+    <div class="lang" data-lang="uk">
+    <h2>Політика конфіденційності</h2>
+    <p class="mute">Оновлено: 26 грудня 2026. Сайт: <a href="https://h3analyzer.onrender.com">https://h3analyzer.onrender.com</a></p>
+    <p>h3analyzer розбирає автозбереження Heroes of Might and Magic III / HotA і показує графіки партії. Вхід через Google потрібен лише для особистого кабінету: зберегти вже розібрану партію, відкрити її пізніше й завантажити компактний файл <code>.h3a</code>.</p>
+
+    <h2>Які дані ми отримуємо</h2>
+    <ul>
+      <li><b>Без входу.</b> Файли сейвів, які ви завантажуєте для розбору, обробляються в пам’яті сервера й не записуються в кабінет. У режимі «стежити за текою» браузер може надсилати нові сейви; сервер тримає їх у тимчасовій пам’яті сесії, доки триває стеження.</li>
+      <li><b>Вхід через Google.</b> Після вашої згоди Google передає ідентифікатор акаунта, адресу пошти, ім’я та посилання на аватар. Пароль Google ми не отримуємо й не зберігаємо.</li>
+      <li><b>Кабінет.</b> Якщо ви зберігаєте партію, ми зберігаємо назву, дату, стислі метадані та стиснений результат аналізу (<code>.h3a</code>), а не вихідні файли сейвів. Ліміт за замовчуванням: 30 партій і 30 МБ на користувача.</li>
+      <li><b>Сесія.</b> Після входу встановлюється cookie <code>h3a_session</code> (HttpOnly, SameSite=Lax, а на HTTPS ще й Secure). Строк — до 30 днів або до виходу.</li>
+      <li><b>Технічні журнали.</b> Хостинг може вести звичайні серверні журнали: час запиту, IP-адреса, тип браузера. Це потрібно для роботи та захисту сайту.</li>
+    </ul>
+
+    <h2>Навіщо використовуються дані Google</h2>
+    <p>Дані акаунта Google використовуються лише для того, щоб упізнати вас під час повторного входу, показати ім’я та аватар у шапці й прив’язати збережені партії до вашого кабінету. Ми не продаємо ці дані, не використовуємо їх для реклами й не передаємо їх третім особам для їхніх власних цілей.</p>
+    <p>Використання даних, отриманих через Google, обмежене роботою цієї функції входу та кабінету й відповідає Google API Services User Data Policy, зокрема вимогам Limited Use.</p>
+
+    <h2>Де зберігаються дані та хто ще їх бачить</h2>
+    <ul>
+      <li>Сайт розміщено на Render. База кабінету — зовнішній Postgres (наприклад, Neon).</li>
+      <li>Сторінка підключає Google Identity Services для кнопки входу, Google Fonts і бібліотеку графіків Plotly. Ці сервіси отримують звичайний технічний запит браузера під час відкриття сторінки.</li>
+      <li>Інші користувачі не бачать ваших збережених партій.</li>
+    </ul>
+
+    <h2>Як видалити дані</h2>
+    <ul>
+      <li>Партію можна видалити в кабінеті кнопкою «Видалити».</li>
+      <li>Вийти з акаунта можна кнопкою «Вийти».</li>
+      <li>Щоб видалити сам акаунт і решту даних кабінету, напишіть на адресу підтримки, указану на екрані згоди Google під час входу.</li>
+      <li>Доступ застосунку до акаунта Google можна відкликати в налаштуваннях Google: <a href="https://myaccount.google.com/permissions">https://myaccount.google.com/permissions</a>.</li>
+    </ul>
+
+    <h2>Діти</h2>
+    <p>Сервіс не призначений для дітей віком до 13 років. Ми свідомо не збираємо дані дітей.</p>
+
+    <h2>Зміни</h2>
+    <p>Якщо склад даних або цілі обробки зміняться, цю сторінку буде оновлено.</p>
+    </div>
   </article>
 </main>
+<script>
+(function () {
+  const L = ["ru", "en", "uk"], HOME = {ru: "На главную", en: "Home", uk: "На головну"},
+    TITLE = {ru: "Политика конфиденциальности", en: "Privacy Policy", uk: "Політика конфіденційності"};
+  let lang = null;
+  try { lang = localStorage.getItem("h3a_lang"); } catch (e) {}
+  const q = new URLSearchParams(location.search).get("lang");
+  if (L.includes(q)) lang = q;
+  if (!L.includes(lang)) {
+    lang = "en";
+    for (const l of (navigator.languages || [navigator.language || "en"])) {
+      const c = String(l).toLowerCase().slice(0, 2);
+      if (c === "uk") { lang = "uk"; break; }
+      if (c === "ru" || c === "be") { lang = "ru"; break; }
+      if (c === "en") break;
+    }
+  }
+  function show(l) {
+    lang = l;
+    document.documentElement.lang = l;
+    document.title = TITLE[l] + " — h3analyzer";
+    document.getElementById("home").textContent = HOME[l];
+    document.querySelectorAll(".lang").forEach(e => e.classList.toggle("on", e.dataset.lang === l));
+    document.querySelectorAll("#langs button").forEach(b => b.classList.toggle("on", b.dataset.lang === l));
+  }
+  document.getElementById("langs").addEventListener("click", e => {
+    const b = e.target.closest("button[data-lang]");
+    if (b) { try { localStorage.setItem("h3a_lang", b.dataset.lang); } catch (x) {} show(b.dataset.lang); }
+  });
+  show(lang);
+})();
+</script>
 </body>
 </html>

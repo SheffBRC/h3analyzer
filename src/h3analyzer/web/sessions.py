@@ -52,14 +52,14 @@ def _get_or_create(sid: str | None) -> Session:
 
 def _clean_manifest(manifest: object) -> dict[str, tuple[int, int]]:
     if not isinstance(manifest, list) or len(manifest) > service.MAX_FILES:
-        raise service.InputError(f"Некорректный список файлов (максимум {service.MAX_FILES})")
+        raise service.InputError("bad_manifest")
     out: dict[str, tuple[int, int]] = {}
     for m in manifest:
         try:
             name = Path(str(m["name"]).replace("\\", "/")).name
             size, mtime = int(m["size"]), int(m["mtime"])
         except (KeyError, TypeError, ValueError):
-            raise service.InputError("Некорректный список файлов") from None
+            raise service.InputError("bad_manifest") from None
         if service._is_save(name) and 0 <= size <= service.MAX_FILE_BYTES:
             out[name] = (size, mtime)
     return out
@@ -73,7 +73,7 @@ def sync(session_id: str | None, manifest: object, uploads: list[tuple[str, byte
     """
     names = _clean_manifest(manifest)
     if not names:
-        raise service.InputError("В папке нет файлов сохранений (.GM1 …)")
+        raise service.InputError("manifest_empty")
     sess = _get_or_create(session_id)
     with sess.lock:
         for raw_name, data in uploads:
@@ -88,7 +88,7 @@ def sync(session_id: str | None, manifest: object, uploads: list[tuple[str, byte
             return {"session": sess.id, "need": sorted(need)}
         if sess.nbytes() > MAX_SESSION_BYTES:
             sess.files.clear()
-            raise service.InputError("Папка слишком большая для наблюдения через браузер")
+            raise service.InputError("session_too_big")
         result = service.analyze([(n, v[2]) for n, v in sess.files.items()])
     result["session"] = sess.id
     return result

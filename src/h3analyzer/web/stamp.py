@@ -34,10 +34,10 @@ def verify(stamp: object, secret: str, now: float | None = None) -> bytes:
         blob = base64.b64decode(stamp["blob"], validate=True)
         ts, sig = int(stamp["ts"]), str(stamp["sig"])
     except (KeyError, TypeError, ValueError):
-        raise h3a.H3AError("нет подтверждения разбора: разберите партию заново") from None
+        raise h3a.H3AError("stamp_missing") from None
     good = hmac.new(_key(secret), str(ts).encode() + b"|" + blob, hashlib.sha256).hexdigest()
     if not hmac.compare_digest(good, sig):
-        raise h3a.H3AError("подтверждение разбора не прошло проверку")
+        raise h3a.H3AError("stamp_invalid")
     if (now if now is not None else time.time()) - ts > MAX_AGE_S:
-        raise h3a.H3AError("разбор устарел (больше двух суток): разберите партию заново")
+        raise h3a.H3AError("stamp_stale")
     return blob

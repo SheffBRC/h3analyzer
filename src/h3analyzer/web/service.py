@@ -13,6 +13,7 @@ import pandas as pd
 from .. import advantage, report, save
 from ..extract import SaveRef, build, parse_name
 from .details import day_details
+from .errors import CodedError, warning
 from .events import build_events
 from .mapobjects import build as build_map_objects
 from .mapobjects import object_events
@@ -41,7 +42,7 @@ def parse_cached(raw: bytes) -> save.SaveData:
     return data
 
 
-class InputError(ValueError):
+class InputError(CodedError):
     """The user's input cannot be analyzed (reported as HTTP 400)."""
 
 
@@ -60,7 +61,7 @@ def flatten(uploads: list[tuple[str, bytes]]) -> tuple[list[tuple[str, bytes]], 
             try:
                 zf = zipfile.ZipFile(io.BytesIO(data))
             except zipfile.BadZipFile:
-                warnings.append(f"{base}: не zip-архив")
+                warnings.append(warning("not_zip", name=base))
                 continue
             for info in zf.infolist():
                 member = Path(info.filename.replace("\\", "/")).name
@@ -68,15 +69,15 @@ def flatten(uploads: list[tuple[str, bytes]]) -> tuple[list[tuple[str, bytes]], 
                     continue
                 total += info.file_size
                 if info.file_size > MAX_FILE_BYTES or total > MAX_TOTAL_BYTES:
-                    raise InputError("Архив слишком большой после распаковки")
+                    raise InputError("zip_too_big")
                 out.append((member, zf.read(info)))
         elif _is_save(base):
             total += len(data)
             out.append((base, data))
         else:
-            warnings.append(f"{base}: пропущен (ожидаются файлы .GM1…)")
+            warnings.append(warning("skipped_file", name=base))
         if total > MAX_TOTAL_BYTES or len(out) > MAX_FILES:
-            raise InputError(f"Слишком много данных: максимум {MAX_FILES} файлов")
+            raise InputError("too_many_files", max=MAX_FILES)
     return out, warnings
 
 
@@ -85,12 +86,12 @@ def _order(files: list[tuple[str, bytes]], warnings: list[str]) -> list[tuple[Sa
     if named:
         for n, _ in files:
             if parse_name(n) is None:
-                warnings.append(f"{n}: имя не вида NNN.GMk, файл пропущен")
+                warnings.append(warning("bad_name", name=n))
         # same day twice (e.g. several GMk views of one day): keep the first
         seen, uniq = set(), []
         for r, d in sorted(named, key=lambda x: (x[0].day_index, x[0].name)):
             if r.day_index in seen:
-                warnings.append(f"{r.name}: день {r.label} уже есть, пропущен")
+                warnings.append(warning("duplicate_day", name=r.name, day=r.label))
                 continue
             seen.add(r.day_index)
             uniq.append((r, d))
@@ -100,13 +101,13 @@ def _order(files: list[tuple[str, bytes]], warnings: list[str]) -> list[tuple[Sa
 def analyze(uploads: list[tuple[str, bytes]]) -> dict:
     files, warnings = flatten(uploads)
     if not files:
-        raise InputError("Не найдено ни одного файла сохранения (.GM1 …)")
+        raise InputError("no_saves")
     named = [(parse_name(n), d) for n, d in files]
     custom = not any(r for r, _ in named)
     parsed: list[tuple[SaveRef, save.SaveData]] = []
     no_heroes = False
     if custom:
-        warnings.append("Имена не вида NNN.GMk: файлы упорядочены по имени, «день» = номер файла")
+        warnings.append(warning("custom_names"))
         entries = [(SaveRef(n, 1, 1, 1), d) for n, d in sorted(files)]
     else:
         entries = _order(files, warnings)
@@ -114,18 +115,18 @@ def analyze(uploads: list[tuple[str, bytes]]) -> dict:
         try:
             data = parse_cached(raw)
         except (save.SaveFormatError, IndexError, ValueError, KeyError) as e:
-            warnings.append(f"{ref.name}: не удалось разобрать ({e})")
+            warnings.append(warning("parse_failed", name=ref.name, error=str(e)))
             continue
         if custom:
             ref = _SeqRef(ref.name, i)
         if data.warnings:
             no_heroes = True
-            note = f"{ref.name}: {data.warnings[0]}"
-            if note not in warnings and sum(w.endswith(data.warnings[0]) for w in warnings) < 3:
-                warnings.append(note)
+            if sum(1 for w in warnings if w["code"] == "heroes_missing") < 3:  # a few examples are enough
+                warnings.append(warning("heroes_missing", name=ref.name))
         parsed.append((ref, data))
     if not parsed:
-        raise InputError("Ни один файл не удалось разобрать. " + "; ".join(warnings[:3]))
+        why = "; ".join(f"{w['args']['name']}: {w['args']['error']}" for w in warnings if w["code"] == "parse_failed")[:300]
+        raise InputError("none_parsed", detail=why)
     meta = {"map": parsed[-1][1].map_name, "version": f"{parsed[-1][1].major}.{parsed[-1][1].minor}"}
     tables = build(parsed)
     df = advantage.score(report.timeline(tables))
@@ -153,7 +154,7 @@ def folder_state(folder: str) -> dict:
     """Cheap fingerprint of a save folder (names, sizes, mtimes) for change polling."""
     p = Path(folder).expanduser()
     if not p.is_dir():
-        raise InputError(f"Папка не найдена: {p}")
+        raise InputError("folder_not_found", path=str(p))
     items = []
     for f in sorted(p.iterdir()):
         if f.is_file() and _is_save(f.name):
@@ -167,7 +168,7 @@ def folder_state(folder: str) -> dict:
 def analyze_folder(folder: str) -> dict:
     p = Path(folder).expanduser()
     if not p.is_dir():
-        raise InputError(f"Папка не найдена: {p}")
+        raise InputError("folder_not_found", path=str(p))
     files = [(f.name, f.read_bytes()) for f in sorted(p.iterdir()) if f.is_file() and _is_save(f.name)]
     return analyze(files)
 
